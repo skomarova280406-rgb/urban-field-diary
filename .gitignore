@@ -18,7 +18,6 @@ dist-ssr
 coverage/
 playwright-report/
 test-results/
-smoke-diagnostics/
 Thumbs.db
 *.tmp
 

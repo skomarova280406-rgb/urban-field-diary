@@ -16,7 +16,6 @@
     "@mantine/core": "^9.8.0",
     "@mantine/dates": "^9.8.0",
     "@mantine/hooks": "^9.8.0",
-    "@supabase/supabase-js": "^2.120.0",
     "@tabler/icons-react": "^3.51.0",
     "dayjs": "^1.11.23",
     "leaflet": "^1.9.4",

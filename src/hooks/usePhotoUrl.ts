@@ -1,28 +1,34 @@
 import { useEffect, useState } from 'react'
-import { cloudPhotoUrl } from '../lib/cloudDiary'
-import { useAuth } from '../auth/useAuth'
+import { getPhoto } from '../lib/photos'
 
-/** Получает временную подписанную ссылку на фото из приватного облачного bucket. */
+/** Достаёт фото из IndexedDB и отдаёт object URL, который освобождается при размонтировании. */
 export function usePhotoUrl(photoId: string | null | undefined): string | null {
-  const { user } = useAuth()
-  const [loaded, setLoaded] = useState<{ id: string; url: string } | null>(null)
+  const [url, setUrl] = useState<string | null>(null)
 
   useEffect(() => {
     if (!photoId) {
+      setUrl(null)
       return
     }
     let active = true
-    if (!user) return
-    cloudPhotoUrl(user, photoId)
-      .then((signedUrl) => { if (active) setLoaded({ id: photoId, url: signedUrl }) })
+    let objectUrl: string | null = null
+
+    getPhoto(photoId)
+      .then((record) => {
+        if (!active || !record) return
+        objectUrl = URL.createObjectURL(record.blob)
+        setUrl(objectUrl)
+      })
       .catch((error) => {
         console.error('Не удалось загрузить фото', error)
       })
 
     return () => {
       active = false
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+      setUrl(null)
     }
-  }, [photoId, user])
+  }, [photoId])
 
-  return photoId && loaded?.id === photoId ? loaded.url : null
+  return url
 }

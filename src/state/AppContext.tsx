@@ -1,8 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, type ReactNode } from 'react'
-import type { AppData, Filters, Screen } from '../types'
-import { useAuth } from '../auth/useAuth'
-import { emptyCloudData, fetchCloudData, persistCloudAction, type CloudDataAction } from '../lib/cloudDiary'
+import type { AppData, Filters, FlowCount, Screen, Trip } from '../types'
+import { loadData, readData, withDataLock, writeData } from '../lib/storage'
+import { deleteEmptyTrip, updateTrip } from '../lib/trips'
+import { updateCount } from '../lib/counts'
 import { EMPTY_FILTERS } from './selectors'
+
+const USERNAME_KEY = 'fieldnotes.username'
 
 export interface AppState {
   data: AppData
@@ -10,14 +13,20 @@ export interface AppState {
   screen: Screen
   username: string | null
   storageNotice: string | null
-  loading: boolean
-  loadError: boolean
 }
 
+type DataAction =
+  | { type: 'trip/add'; trip: Trip }
+  | { type: 'trip/update'; tripId: string; title: string; date: string }
+  | { type: 'trip/delete'; tripId: string }
+  | { type: 'count/add'; count: FlowCount }
+  | { type: 'count/update'; count: FlowCount }
+  | { type: 'count/delete'; countId: string }
+
 type Action =
+  | { type: 'auth/login'; username: string }
+  | { type: 'auth/logout' }
   | { type: 'data/set'; data: AppData }
-  | { type: 'data/loading'; loading: boolean }
-  | { type: 'data/load-error'; value: boolean }
   | { type: 'storage/notice'; message: string | null }
   | { type: 'filters/set'; filters: Partial<Filters> }
   | { type: 'filters/reset' }
@@ -25,12 +34,12 @@ type Action =
 
 function reducer(state: AppState, action: Action): AppState {
   switch (action.type) {
+    case 'auth/login':
+      return { ...state, username: action.username, screen: { name: 'dashboard' } }
+    case 'auth/logout':
+      return { ...state, username: null, screen: { name: 'login' } }
     case 'data/set':
       return { ...state, data: action.data }
-    case 'data/loading':
-      return { ...state, loading: action.loading }
-    case 'data/load-error':
-      return { ...state, loadError: action.value }
     case 'storage/notice':
       return { ...state, storageNotice: action.message }
     case 'filters/set':
@@ -47,54 +56,80 @@ function reducer(state: AppState, action: Action): AppState {
 interface AppContextValue {
   state: AppState
   dispatch: React.Dispatch<Action>
-  persist: (action: CloudDataAction) => Promise<boolean>
-  retryLoad: () => void
+  persist: (action: DataAction) => Promise<boolean>
 }
 
 const AppContext = createContext<AppContextValue | null>(null)
 
+function loadUsername(): string | null {
+  try {
+    return localStorage.getItem(USERNAME_KEY)?.trim() || null
+  } catch (error) {
+    console.error('Не удалось прочитать имя пользователя', error)
+    return null
+  }
+}
+
 export function AppProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth()
   const [state, dispatch] = useReducer(reducer, undefined, (): AppState => {
+    const username = loadUsername()
     return {
-      data: emptyCloudData(),
+      data: loadData(),
       filters: { ...EMPTY_FILTERS },
-      screen: { name: 'dashboard' },
-      username: user?.email ?? null,
+      screen: { name: username ? 'dashboard' : 'login' },
+      username,
       storageNotice: null,
-      loading: true,
-      loadError: false,
     }
   })
 
-  const [attempt, retryLoad] = useReducer((value: number) => value + 1, 0)
   useEffect(() => {
-    let active = true
-    const controller = new AbortController()
-    dispatch({ type: 'data/loading', loading: true })
-    dispatch({ type: 'data/load-error', value: false })
-    void fetchCloudData({ signal: controller.signal }).then((data) => {
-      if (active) dispatch({ type: 'data/set', data })
-    }).catch(() => {
-      console.error('[cloud] diary: failed')
-      if (active) dispatch({ type: 'data/load-error', value: true })
-    }).finally(() => { if (active) dispatch({ type: 'data/loading', loading: false }) })
-    return () => { active = false; controller.abort() }
-  }, [user?.id, attempt])
-
-  const persist = useCallback(async (action: CloudDataAction) => {
     try {
-      if (!user) throw new Error('Сессия завершена. Войдите снова.')
-      const data = await persistCloudAction(user, action, state.data)
-      dispatch({ type: 'data/set', data })
+      if (state.username === null) {
+        localStorage.removeItem(USERNAME_KEY)
+      } else {
+        localStorage.setItem(USERNAME_KEY, state.username)
+      }
+    } catch (error) {
+      console.error('Не удалось обновить имя пользователя в localStorage', error)
+    }
+  }, [state.username])
+
+  const persist = useCallback(async (action: DataAction) => {
+    try {
+      await withDataLock(() => {
+        let data = readData()
+        switch (action.type) {
+          case 'trip/add':
+            data.trips.push(action.trip)
+            break
+          case 'trip/update':
+            data = updateTrip(data, action.tripId, action.title, action.date)
+            break
+          case 'trip/delete':
+            data = deleteEmptyTrip(data, action.tripId)
+            break
+          case 'count/add':
+            if (!data.trips.some(({ id }) => id === action.count.tripId)) throw new Error('Выезд уже удалён')
+            data.counts.push(action.count)
+            break
+          case 'count/update':
+            data = updateCount(data, action.count)
+            break
+          case 'count/delete':
+            data.counts = data.counts.filter(({ id }) => id !== action.countId)
+            break
+        }
+        writeData(data)
+        dispatch({ type: 'data/set', data })
+      })
       return true
     } catch (error) {
       console.error('Не удалось записать данные дневника', error)
       return false
     }
-  }, [user, state.data])
+  }, [])
 
-  const value = useMemo(() => ({ state, dispatch, persist, retryLoad }), [state, persist, retryLoad])
+  const value = useMemo(() => ({ state, dispatch, persist }), [state, persist])
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
 }
 
