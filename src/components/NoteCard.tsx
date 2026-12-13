@@ -1,9 +1,9 @@
-import { Badge, Box, Card, Group, Image, Stack, Text, UnstyledButton } from '@mantine/core'
+import { Box, Card, Group, Image, Stack, Text, UnstyledButton } from '@mantine/core'
 import type { Note } from '../types'
 import { noteTopicLabel, sourceLabel } from '../constants'
 import { formatCoords, formatDate } from '../lib/format'
 import { tripColor } from '../theme/tripColors'
-import { INK, SURFACE_VARIANT } from '../theme/theme'
+import { SURFACE_VARIANT } from '../theme/theme'
 import { usePhotoUrl } from '../hooks/usePhotoUrl'
 import { CardActionsMenu } from './CardActionsMenu'
 
@@ -22,7 +22,7 @@ export function NoteCard({ note, tripName, onClick, onEdit, onDelete }: NoteCard
   const description = note.description.trim()
 
   return (
-    <Card component="article" p={0} radius="lg" pos="relative" style={{ border: `4px solid ${accent}`, minWidth: 0 }}>
+    <Card component="article" p={0} radius="lg" pos="relative" bg={accent} style={{ border: `1px solid ${SURFACE_VARIANT}`, minWidth: 0, overflow: 'hidden' }}>
       <UnstyledButton
         aria-label={`Открыть заметку: ${title}`}
         onClick={onClick}
@@ -31,13 +31,13 @@ export function NoteCard({ note, tripName, onClick, onEdit, onDelete }: NoteCard
         style={{ zIndex: 1, outlineOffset: -3, borderRadius: 'inherit' }}
       />
 
-      <Box pos="relative" bg={accent} style={{ aspectRatio: '16 / 9', overflow: 'hidden' }}>
+      <Box pos="relative" bg={accent} style={{ aspectRatio: '4 / 3', overflow: 'hidden' }}>
         {photoUrl && (
           <Image pos="absolute" inset={0} src={photoUrl} w="100%" h="100%" alt="Фото наблюдения" fit="cover" />
         )}
       </Box>
 
-      <Stack gap="sm" p="md" style={{ flex: 1 }}>
+      <Stack gap="xs" p="md" style={{ flex: 1, borderTop: photoUrl ? undefined : `1px solid ${SURFACE_VARIANT}` }}>
         <Group gap="xs" align="flex-start" wrap="nowrap">
           <Text
             component="h2"
@@ -53,20 +53,18 @@ export function NoteCard({ note, tripName, onClick, onEdit, onDelete }: NoteCard
           <CardActionsMenu label={`Действия с заметкой: ${title}`} onEdit={onEdit} onDelete={onDelete} />
         </Group>
 
-        <Badge size="sm" radius="sm" fw={600} bg={SURFACE_VARIANT} c={INK} style={{ alignSelf: 'flex-start' }}>
-          {sourceLabel(note.source)}
-        </Badge>
+        <Text size="xs">{sourceLabel(note.source)}</Text>
         {description && (
-          <Text lh={1.5} lineClamp={3} style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+          <Text lh={1.5} lineClamp={2} style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
             {description}
           </Text>
         )}
 
         <Stack gap={4} mt="auto" style={{ overflowWrap: 'anywhere' }}>
-          <Text size="sm" c="dimmed" lineClamp={1} title={tripName}>{tripName}</Text>
+          <Text size="sm" lineClamp={1} title={tripName}>{tripName}</Text>
           <Group justify="space-between" gap="xs">
-            <Text size="sm" c="dimmed">{formatCoords(note.lat, note.lng)}</Text>
-            <Text size="sm" c="dimmed">{formatDate(note.createdAt)}</Text>
+            <Text size="sm">{formatCoords(note.lat, note.lng)}</Text>
+            <Text size="sm">{formatDate(note.createdAt)}</Text>
           </Group>
         </Stack>
       </Stack>

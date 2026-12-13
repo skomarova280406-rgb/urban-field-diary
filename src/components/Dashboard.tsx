@@ -25,7 +25,7 @@ import type { Note } from '../types'
 import { createTrip } from '../lib/trips'
 import { downloadBackup, downloadGeoJson } from '../lib/export'
 import { tripColor } from '../theme/tripColors'
-import { MUTED, PRIMARY, SURFACE, SURFACE_VARIANT } from '../theme/theme'
+import { CREAM, DISPLAY_TITLE, MUTED, PRIMARY, SURFACE, SURFACE_VARIANT } from '../theme/theme'
 import { useDeleteNote } from '../hooks/useDeleteNote'
 import { NoteCard } from './NoteCard'
 import { CountsPanel } from './CountsPanel'
@@ -78,9 +78,9 @@ export function Dashboard() {
             <Box pt="calc(var(--mantine-spacing-xl) + env(safe-area-inset-top, 0px))" pb="md">
               <Group justify="space-between" gap="sm">
                 <Box>
-                  <Title order={1}>Полевой дневник</Title>
+                  <Title order={1} style={{ ...DISPLAY_TITLE, fontSize: 'clamp(2rem, 5vw, 3rem)' }}>Полевой дневник</Title>
                   <Text fz="0.75rem" fw={500} c="dimmed" mt={4}>
-                    Наблюдения урбаниста на выезде
+                    Архив городских наблюдений
                   </Text>
                 </Box>
                 <Group gap="xs">
@@ -117,7 +117,7 @@ export function Dashboard() {
               type: 'screen/set',
               screen: { name: tab === 'counts' ? 'counter' : 'note-form' },
             })}
-            style={{ boxShadow: '0 10px 24px rgba(27, 27, 27, 0.28), 0 2px 6px rgba(27, 27, 27, 0.18)' }}
+            style={{ border: `1px solid ${SURFACE_VARIANT}` }}
           >
             <IconPlus size={26} aria-hidden />
           </ActionIcon>
@@ -185,7 +185,7 @@ function NotesPanel() {
 
   return (
     <>
-      <Paper p="md" radius="lg" style={{ position: 'sticky', top: 8, zIndex: 100 }}>
+      <Box py="xs" bg={CREAM} style={{ position: 'sticky', top: 0, zIndex: 100 }}>
         <Box maw={{ base: '100%', md: 820 }} mx="auto">
           <Grid gap="sm" align="flex-end">
           <Grid.Col span={{ base: 12, md: 4 }}>
@@ -253,7 +253,7 @@ function NotesPanel() {
           </Grid.Col>
         </Grid>
         </Box>
-      </Paper>
+      </Box>
 
       {filtersActive && (
         <Text fz="0.75rem" fw={500} c="dimmed" mt="sm">
@@ -265,7 +265,7 @@ function NotesPanel() {
 
       <Box mt="md">
         {noTrips ? (
-          <Paper p="xl" radius="lg" maw={640} mx="auto">
+          <Box py="xl" maw={640} mx="auto">
             <Stack align="center" gap="sm">
               <ThemeIcon size={48} radius="xl" bg={SURFACE_VARIANT} c={PRIMARY}>
                 <IconMapPin size={24} />
@@ -281,9 +281,9 @@ function NotesPanel() {
                 Создать выезд
               </Button>
             </Stack>
-          </Paper>
+          </Box>
         ) : notes.length === 0 ? (
-          <Paper p="xl" radius="lg" maw={640} mx="auto">
+          <Box py="xl" maw={640} mx="auto">
             <Stack align="center" gap="sm">
               <ThemeIcon size={48} radius="xl" bg={SURFACE_VARIANT} c={PRIMARY}>
                 <IconNotes size={24} />
@@ -302,7 +302,7 @@ function NotesPanel() {
                 </Button>
               )}
             </Stack>
-          </Paper>
+          </Box>
         ) : (
           <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing={12}>
             {notes.map((note) => (
