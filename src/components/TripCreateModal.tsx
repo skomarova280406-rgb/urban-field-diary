@@ -2,6 +2,7 @@ import { Button, Group, Modal, Stack, TextInput } from '@mantine/core'
 import { DatePickerInput } from '@mantine/dates'
 import { useState } from 'react'
 import { todayIso } from '../lib/format'
+import { characterCount, MAX_TRIP_TITLE, validateTripTitle } from '../lib/inputLimits'
 
 interface TripCreateModalProps {
   opened: boolean
@@ -22,8 +23,9 @@ export function TripCreateModal({ opened, onClose, onCreate }: TripCreateModalPr
   }
 
   const submit = () => {
-    if (!title.trim()) {
-      setError('Введите название выезда')
+    const validationError = validateTripTitle(title)
+    if (validationError) {
+      setError(validationError)
       return
     }
     onCreate(title.trim(), date || todayIso())
@@ -37,7 +39,11 @@ export function TripCreateModal({ opened, onClose, onCreate }: TripCreateModalPr
           label="Название"
           placeholder="Например: Тверская, суббота"
           value={title}
-          onChange={(event) => setTitle(event.currentTarget.value)}
+          onChange={(event) => {
+            setTitle(event.currentTarget.value)
+            setError(null)
+          }}
+          description={`${characterCount(title.trim())} / ${MAX_TRIP_TITLE} символов`}
           error={error}
           data-autofocus
           required

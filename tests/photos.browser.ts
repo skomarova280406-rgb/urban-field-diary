@@ -140,6 +140,7 @@ test('локальные операции с заметкой и фото выд
   await button('Экспорт').click()
   const downloaded = page.waitForEvent('download')
   await page.getByRole('menuitem', { name: 'Скачать JSON-бэкап' }).click()
+  await page.getByRole('dialog', { name: 'Экспорт JSON-бэкапа' }).getByRole('button', { name: 'Экспортировать' }).click()
   expect((await downloaded).suggestedFilename()).toBe('fieldnotes-backup.json')
   const contents = await page.evaluate(() => (window as Window & { backupContent?: Promise<string> }).backupContent)
   expect(contents).toBeDefined()

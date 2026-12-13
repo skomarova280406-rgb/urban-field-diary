@@ -1,5 +1,9 @@
 import { PHOTO_MAX_SIZE, PHOTO_QUALITY } from '../constants'
 
+export const MAX_PHOTO_BYTES = 10 * 1024 * 1024
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+export const PHOTO_ACCEPT = PHOTO_TYPES.join(',')
+
 export interface CompressedPhoto {
   blob: Blob
   width: number
@@ -27,9 +31,22 @@ function loadImageElement(file: File): Promise<HTMLImageElement> {
  * HEIC и прочие форматы, которые браузер не умеет декодировать, дают понятную ошибку.
  */
 export async function compressImage(file: File): Promise<CompressedPhoto> {
-  if (!file.type.startsWith('image/')) {
-    throw new Error('Выберите файл изображения')
+  if (file.size > MAX_PHOTO_BYTES) {
+    throw new Error('Размер фотографии должен быть не больше 10 МБ')
   }
+  const formatError = 'Выберите фотографию в формате JPEG, PNG или WebP'
+  if (!PHOTO_TYPES.includes(file.type)) throw new Error(formatError)
+
+  const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer())
+  const matches = (signature: number[], offset = 0) =>
+    signature.every((byte, index) => bytes[offset + index] === byte)
+  let actualType: string | undefined
+  if (matches([0xff, 0xd8, 0xff])) actualType = 'image/jpeg'
+  if (matches([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) actualType = 'image/png'
+  if (matches([0x52, 0x49, 0x46, 0x46]) && matches([0x57, 0x45, 0x42, 0x50], 8)) {
+    actualType = 'image/webp'
+  }
+  if (actualType !== file.type) throw new Error(formatError)
 
   const source = await loadImageElement(file)
   const naturalWidth = source.naturalWidth || source.width

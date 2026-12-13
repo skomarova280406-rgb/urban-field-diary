@@ -40,8 +40,9 @@ const safeAreaInline = {
 export function Dashboard() {
   const { state, dispatch } = useApp()
   const [tab, setTab] = useState<string | null>('notes')
-  const [backupPending, setBackupPending] = useState(false)
-  const [backupError, setBackupError] = useState(false)
+  const [exportFormat, setExportFormat] = useState<'json' | 'geojson' | null>(null)
+  const [exportPending, setExportPending] = useState(false)
+  const [exportError, setExportError] = useState<string | null>(null)
   const contentRef = useRef<HTMLElement>(null)
 
   function changeTab(nextTab: string | null) {
@@ -50,16 +51,20 @@ export function Dashboard() {
     setTab(nextTab)
   }
 
-  async function exportBackup() {
-    setBackupError(false)
-    setBackupPending(true)
+  async function confirmExport() {
+    if (!exportFormat || exportPending) return
+    const format = exportFormat
+    setExportFormat(null)
+    setExportError(null)
+    setExportPending(true)
     try {
-      await downloadBackup(state.username)
+      if (format === 'json') await downloadBackup(state.username)
+      else downloadGeoJson(state.data, visibleNotes(state.data, state.filters))
     } catch (error) {
-      console.error('Не удалось создать JSON-бэкап', error)
-      setBackupError(true)
+      console.error('Не удалось экспортировать данные дневника', error)
+      setExportError(format === 'json' ? 'Не удалось скачать JSON-бэкап. Попробуйте ещё раз.' : 'Не удалось скачать GeoJSON. Попробуйте ещё раз.')
     } finally {
-      setBackupPending(false)
+      setExportPending(false)
     }
   }
 
@@ -86,13 +91,13 @@ export function Dashboard() {
                 <Group gap="xs">
                   <Menu position="bottom-end" shadow="none">
                     <Menu.Target>
-                      <Button variant="default" size="sm" loading={backupPending}>Экспорт</Button>
+                      <Button variant="default" size="sm" loading={exportPending}>Экспорт</Button>
                     </Menu.Target>
                     <Menu.Dropdown>
-                      <Menu.Item onClick={() => downloadGeoJson(state.data, visibleNotes(state.data, state.filters))}>
+                      <Menu.Item onClick={() => setExportFormat('geojson')}>
                         Скачать GeoJSON
                       </Menu.Item>
-                      <Menu.Item onClick={() => void exportBackup()}>Скачать JSON-бэкап</Menu.Item>
+                      <Menu.Item onClick={() => setExportFormat('json')}>Скачать JSON-бэкап</Menu.Item>
                     </Menu.Dropdown>
                   </Menu>
                   <Button variant="default" size="sm" onClick={() => dispatch({ type: 'auth/logout' })}>
@@ -100,7 +105,7 @@ export function Dashboard() {
                   </Button>
                 </Group>
               </Group>
-              {backupError && <Text role="alert" c="danger" mt="sm">Не удалось скачать JSON-бэкап. Попробуйте ещё раз.</Text>}
+              {exportError && <Text role="alert" c="danger" mt="sm">{exportError}</Text>}
               {state.storageNotice && <Text role="alert" c="danger" mt="sm">{state.storageNotice}</Text>}
             </Box>
             <Tabs.Panel value="notes"><NotesPanel /></Tabs.Panel>
@@ -140,6 +145,25 @@ export function Dashboard() {
           </Tabs.List>
         </Container>
       </Paper>
+      <Modal
+        opened={exportFormat !== null}
+        onClose={() => setExportFormat(null)}
+        title={exportFormat === 'json' ? 'Экспорт JSON-бэкапа' : 'Экспорт GeoJSON'}
+        centered
+        size="sm"
+      >
+        <Stack gap="md">
+          <Text size="sm">
+            {exportFormat === 'json'
+              ? 'Резервная копия может содержать заметки, фотографии, имя пользователя и другие данные дневника.'
+              : 'Файл может содержать точные координаты наблюдений из текущей выборки.'}
+          </Text>
+          <Group justify="flex-end">
+            <Button variant="default" data-autofocus onClick={() => setExportFormat(null)}>Отмена</Button>
+            <Button onClick={confirmExport}>Экспортировать</Button>
+          </Group>
+        </Stack>
+      </Modal>
     </Tabs>
   )
 }

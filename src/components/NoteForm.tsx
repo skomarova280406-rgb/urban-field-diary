@@ -22,7 +22,8 @@ import { SOURCES, TOPICS, noteTopicLabel } from '../constants'
 import { useApp } from '../state/AppContext'
 import { useDeleteNote } from '../hooks/useDeleteNote'
 import { noteById, sortedTrips, tripSelectOptions } from '../state/selectors'
-import { compressImage, type CompressedPhoto } from '../lib/image'
+import { compressImage, PHOTO_ACCEPT, type CompressedPhoto } from '../lib/image'
+import { characterCount, MAX_DESCRIPTION, MAX_TAG_LENGTH, MAX_TAGS, validateNoteText } from '../lib/inputLimits'
 import { createId, formatCoords, wrapLongitude } from '../lib/format'
 import { createTrip } from '../lib/trips'
 import { persistNote } from '../lib/notePersistence'
@@ -168,6 +169,12 @@ export function NoteForm({ noteId }: NoteFormProps) {
       setError('Добавьте фото или описание наблюдения')
       return
     }
+    const savedDescription = description === editing?.description ? description : description.trim()
+    const textError = validateNoteText(savedDescription, tags, editing)
+    if (textError) {
+      setError(textError)
+      return
+    }
 
     setBusy(true)
     setError(null)
@@ -193,7 +200,7 @@ export function NoteForm({ noteId }: NoteFormProps) {
         topicCustom: topic === 'other' ? customTopic.trim() : null,
         source: source as SourceId,
         tags,
-        description: description.trim(),
+        description: savedDescription,
         createdAt: editing?.createdAt ?? now,
         updatedAt: editing ? now : null,
       }
@@ -299,7 +306,7 @@ export function NoteForm({ noteId }: NoteFormProps) {
                 Загрузить фото
                 <input
                   type="file"
-                  accept="image/*"
+                  accept={PHOTO_ACCEPT}
                   hidden
                   onChange={(event) => {
                     void handlePhotoSelect(event.currentTarget.files?.[0] ?? null)
@@ -309,7 +316,7 @@ export function NoteForm({ noteId }: NoteFormProps) {
               </Button>
             </Group>
             {photoError && (
-              <Text size="xs" c="red">
+              <Text role="alert" size="xs" c="red">
                 {photoError}
               </Text>
             )}
@@ -405,6 +412,7 @@ export function NoteForm({ noteId }: NoteFormProps) {
 
           <TagsInput
             label="Теги"
+            description={`${tags.length} / ${MAX_TAGS} тегов · до ${MAX_TAG_LENGTH} символов в теге`}
             placeholder="Нажмите Enter, чтобы добавить тег"
             value={tags}
             onChange={setTags}
@@ -413,6 +421,7 @@ export function NoteForm({ noteId }: NoteFormProps) {
 
           <Textarea
             label="Описание"
+            description={`${characterCount(description)} / ${MAX_DESCRIPTION} символов`}
             placeholder="Опишите ваши наблюдения и заметки"
             value={description}
             onChange={(event) => setDescription(event.currentTarget.value)}
