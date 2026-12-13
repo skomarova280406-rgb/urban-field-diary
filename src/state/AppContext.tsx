@@ -70,15 +70,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [attempt, retryLoad] = useReducer((value: number) => value + 1, 0)
   useEffect(() => {
     let active = true
+    const controller = new AbortController()
     dispatch({ type: 'data/loading', loading: true })
     dispatch({ type: 'data/load-error', value: false })
-    void fetchCloudData().then((data) => {
+    void fetchCloudData({ signal: controller.signal }).then((data) => {
       if (active) dispatch({ type: 'data/set', data })
     }).catch(() => {
       console.error('[cloud] diary: failed')
       if (active) dispatch({ type: 'data/load-error', value: true })
     }).finally(() => { if (active) dispatch({ type: 'data/loading', loading: false }) })
-    return () => { active = false }
+    return () => { active = false; controller.abort() }
   }, [user?.id, attempt])
 
   const persist = useCallback(async (action: CloudDataAction) => {

@@ -30,29 +30,52 @@ function countFromRow(row: Record<string, unknown>): FlowCount {
   return { id: String(row.id), tripId: String(row.trip_id), total: Number(row.total), duration: Number(row.duration), createdAt: String(row.created_at) }
 }
 
-export async function fetchCloudData(): Promise<AppData> {
+export const CLOUD_LOAD_TIMEOUT_MS = 15_000
+
+export async function fetchCloudData(options?: { signal?: AbortSignal; timeoutMs?: number }): Promise<AppData> {
+  const controller = new AbortController()
+  const pending = new Set(['trips', 'notes', 'counts'])
+  let timedOut = false
+  let rejectAbort: (reason: Error) => void = () => undefined
+  const cancelled = new Promise<never>((_, reject) => { rejectAbort = reject })
+  const onAbort = () => { controller.abort(); rejectAbort(new Error('Загрузка отменена')) }
+  if (options?.signal?.aborted) onAbort()
+  else options?.signal?.addEventListener('abort', onAbort, { once: true })
+  const timer = setTimeout(() => {
+    timedOut = true
+    console.error(`[cloud] timeout: ${Array.from(pending).join(',')}`)
+    controller.abort()
+    rejectAbort(new Error('Истекло время загрузки дневника'))
+  }, options?.timeoutMs ?? CLOUD_LOAD_TIMEOUT_MS)
   async function section<T>(name: string, request: PromiseLike<{ data: T | null; error: unknown }>): Promise<T | null> {
     console.info(`[cloud] ${name}: started`)
     try {
       const { data, error } = await request
       if (error) throw new Error('Ошибка загрузки раздела')
+      pending.delete(name)
       console.info(`[cloud] ${name}: completed`)
       return data
     } catch {
-      console.error(`[cloud] ${name}: failed`)
+      if (!timedOut && !controller.signal.aborted) console.error(`[cloud] ${name}: failed`)
       throw new Error(`Не удалось загрузить раздел ${name}`)
     }
   }
-  const [tripResult, noteResult, countResult] = await Promise.all([
-    section('trips', supabase.from('trips').select('id,title,date,created_at').order('date', { ascending: false })),
-    section('notes', supabase.from('notes').select('id,trip_id,photo_id,lat,lng,topic,topic_custom,source,tags,description,created_at,updated_at').order('created_at', { ascending: false })),
-    section('counts', supabase.from('counts').select('id,trip_id,total,duration,created_at').order('created_at', { ascending: false })),
-  ])
+  try {
+  const [tripResult, noteResult, countResult] = await Promise.race([Promise.all([
+    section('trips', supabase.from('trips').select('id,title,date,created_at').order('date', { ascending: false }).abortSignal(controller.signal)),
+    section('notes', supabase.from('notes').select('id,trip_id,photo_id,lat,lng,topic,topic_custom,source,tags,description,created_at,updated_at').order('created_at', { ascending: false }).abortSignal(controller.signal)),
+    section('counts', supabase.from('counts').select('id,trip_id,total,duration,created_at').order('created_at', { ascending: false }).abortSignal(controller.signal)),
+  ]), cancelled])
   return {
     schemaVersion: 2,
     trips: (tripResult ?? []).map((row) => tripFromRow(row as Record<string, unknown>)),
     notes: (noteResult ?? []).map((row) => noteFromRow(row as Record<string, unknown>)),
     counts: (countResult ?? []).map((row) => countFromRow(row as Record<string, unknown>)),
+  }
+  } finally {
+    clearTimeout(timer)
+    options?.signal?.removeEventListener('abort', onAbort)
+    controller.abort()
   }
 }
 

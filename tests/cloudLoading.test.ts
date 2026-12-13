@@ -14,9 +14,9 @@ const requests = vi.hoisted(() => ({
 vi.mock('../src/lib/supabase', () => ({
   supabase: {
     from: (name: 'trips' | 'notes' | 'counts') => ({
-      select: () => ({ order: () => name === 'counts' && requests.pending
+      select: () => ({ order: () => ({ abortSignal: () => name === 'counts' && requests.pending
         ? new Promise(() => {})
-        : Promise.resolve(requests[name]) }),
+        : Promise.resolve(requests[name]) }) }),
     }),
   },
 }))
@@ -46,5 +46,26 @@ describe('загрузка облачного дневника', () => {
     expect(markup).toContain('Не удалось загрузить облачный дневник')
     expect(markup).toContain('Повторить попытку')
     expect(markup).not.toContain('Загрузка облачного дневника')
+  })
+
+  it('прерывает ожидание зависшего раздела по таймауту и допускает повторную загрузку', async () => {
+    vi.useFakeTimers()
+    try {
+      requests.pending = true
+      const result = fetchCloudData({ timeoutMs: 100 })
+      const assertion = expect(result).rejects.toThrow('Истекло время загрузки дневника')
+      await vi.advanceTimersByTimeAsync(100)
+      await assertion
+      requests.pending = false
+      await expect(fetchCloudData()).resolves.toMatchObject({ counts: [] })
+    } finally { vi.useRealTimers() }
+  })
+
+  it('прекращает ожидание при отмене загрузки', async () => {
+    requests.pending = true
+    const controller = new AbortController()
+    const loading = fetchCloudData({ signal: controller.signal })
+    controller.abort()
+    await expect(loading).rejects.toThrow('Загрузка отменена')
   })
 })
