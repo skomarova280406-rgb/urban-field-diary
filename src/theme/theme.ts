@@ -1,25 +1,25 @@
 import { createTheme, type CSSVariablesResolver, type MantineColorsTuple } from '@mantine/core'
 
 /** Токены из DESIGN.md — единый источник правды для цвета. */
-export const INK = '#1B1B1B'
-export const PRIMARY = '#526A5F'
-export const CREAM = '#F3F0E8'
-export const SURFACE = '#FFFFFF'
-export const SURFACE_VARIANT = '#E9E5DA'
-export const MUTED = '#6A665D'
+export const INK = '#3F3028'
+export const PRIMARY = '#654638'
+export const CREAM = '#FBF6EE'
+export const SURFACE = '#FFFDF9'
+export const SURFACE_VARIANT = '#E9DED3'
+export const MUTED = '#85766C'
 export const DANGER = '#B3261E'
 
 const forest: MantineColorsTuple = [
-  '#F0F4F1',
-  '#E3EBE6',
-  '#C9D8D0',
-  '#AFC5B9',
-  '#95AFA1',
-  '#7E9B8C',
-  '#678477',
+  '#F8F0E9',
+  '#F1E2D6',
+  '#E3CDBB',
+  '#D0B29E',
+  '#BA9580',
+  '#A67B65',
+  '#805D4D',
   PRIMARY,
-  '#455A50',
-  '#384A41',
+  '#553A2F',
+  '#452F26',
 ]
 
 const danger: MantineColorsTuple = [
@@ -48,7 +48,11 @@ const sand: MantineColorsTuple = [
   '#494640',
 ]
 
-const fontFamily = 'Manrope, "Segoe UI", system-ui, -apple-system, sans-serif'
+const fontFamily = '-apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif'
+
+export const DISPLAY_FONT = `Cakra, ${fontFamily}`
+export const DISPLAY_TITLE = { fontFamily: DISPLAY_FONT, fontWeight: 400, lineHeight: 1.12, overflowWrap: 'anywhere' } as const
+export const SCREEN_TITLE = { ...DISPLAY_TITLE, fontSize: 'clamp(1.65rem, 4vw, 2.25rem)' } as const
 
 export const theme = createTheme({
   fontFamily,
@@ -111,8 +115,8 @@ export const cssVariablesResolver: CSSVariablesResolver = () => ({
   variables: {},
   light: {
     '--mantine-color-text': INK,
-    '--mantine-color-dimmed': MUTED,
-    '--mantine-color-placeholder': MUTED,
+    '--mantine-color-dimmed': '#75665C',
+    '--mantine-color-placeholder': '#75665C',
     '--mantine-color-default-border': SURFACE_VARIANT,
     '--mantine-color-anchor': PRIMARY,
   },

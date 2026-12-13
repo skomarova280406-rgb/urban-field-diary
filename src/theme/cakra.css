@@ -1,0 +1,7 @@
+@font-face {
+  font-family: Cakra;
+  src: url('/fonts/Cakra-Normal.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}

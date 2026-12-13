@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Box, Button, Card, Center, Stack, Text, TextInput, Title } from '@mantine/core'
+import { SCREEN_TITLE } from '../theme/theme'
 import { useApp } from '../state/AppContext'
 
 export function Login() {
@@ -20,7 +21,7 @@ export function Login() {
   return (
     <Center component="main" mih="100dvh" p="md">
       <Card w="100%" maw={400} p="lg" withBorder>
-        <Title order={1} mb="lg">
+        <Title order={1} mb="lg" style={SCREEN_TITLE}>
           Вход в полевой дневник
         </Title>
         <Box component="form" onSubmit={handleSubmit}>
