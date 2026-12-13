@@ -32,7 +32,6 @@ import { CountsPanel } from './CountsPanel'
 import { TripManagementDialog } from './TripManagementDialog'
 import { TripCreateModal } from './TripCreateModal'
 
-const createButtonSize = 56
 const safeAreaInline = {
   paddingLeft: 'max(var(--mantine-spacing-md), env(safe-area-inset-left, 0px))',
   paddingRight: 'max(var(--mantine-spacing-md), env(safe-area-inset-right, 0px))',
@@ -75,7 +74,7 @@ export function Dashboard() {
     >
       <Box pos="relative" style={{ flex: 1, minHeight: 0 }}>
         <Box component="main" ref={contentRef} h="100%" style={{ overflowY: 'auto' }}>
-          <Container size={1120} style={safeAreaInline} pb={`calc(${createButtonSize}px + 2 * var(--mantine-spacing-md))`}>
+          <Container size={1120} style={safeAreaInline} pb="lg">
             <Box pt="calc(var(--mantine-spacing-xl) + env(safe-area-inset-top, 0px))" pb="md">
               <Group justify="space-between" gap="sm">
                 <Box>
@@ -108,28 +107,14 @@ export function Dashboard() {
             <Tabs.Panel value="counts"><CountsPanel /></Tabs.Panel>
           </Container>
         </Box>
-        <Box pos="absolute" bottom="var(--mantine-spacing-md)"
-          right="max(var(--mantine-spacing-md), env(safe-area-inset-right, 0px))" style={{ zIndex: 110 }}>
-          <ActionIcon
-            size={createButtonSize}
-            radius="xl"
-            aria-label={tab === 'counts' ? 'Новый замер' : 'Новая заметка'}
-            onClick={() => dispatch({
-              type: 'screen/set',
-              screen: { name: tab === 'counts' ? 'counter' : 'note-form' },
-            })}
-            style={{ border: `1px solid ${SURFACE_VARIANT}` }}
-          >
-            <IconPlus size={26} aria-hidden />
-          </ActionIcon>
-        </Box>
       </Box>
 
       <Paper component="nav" aria-label="Навигация дневника" radius={0} bg={SURFACE} pt="xs"
         pb="calc(var(--mantine-spacing-xs) + env(safe-area-inset-bottom, 0px))"
         style={{ flexShrink: 0, borderTop: `1px solid ${SURFACE_VARIANT}` }}>
-        <Container size={640} style={safeAreaInline}>
-          <Tabs.List aria-label="Разделы дневника" style={{ flexWrap: 'nowrap', gap: 'var(--mantine-spacing-xs)' }}>
+        <Container size={720} style={safeAreaInline}>
+          <Group gap="sm" wrap="nowrap">
+          <Tabs.List aria-label="Разделы дневника" style={{ flex: 1, minWidth: 0, flexWrap: 'nowrap', gap: 'var(--mantine-spacing-xs)' }}>
             <Tabs.Tab value="notes" mih={48} px="xs" style={{ flex: '1 1 0', minWidth: 0 }}
               c={tab === 'notes' ? SURFACE : MUTED} fw={700} leftSection={<IconNotes size={18} aria-hidden />}>
               Заметки
@@ -139,6 +124,15 @@ export function Dashboard() {
               Замеры
             </Tabs.Tab>
           </Tabs.List>
+          <ActionIcon size={48} radius="xl" style={{ flexShrink: 0 }}
+            aria-label={tab === 'counts' ? 'Новый замер' : 'Новая заметка'}
+            onClick={() => dispatch({
+              type: 'screen/set',
+              screen: { name: tab === 'counts' ? 'counter' : 'note-form' },
+            })}>
+            <IconPlus size={25} aria-hidden />
+          </ActionIcon>
+          </Group>
         </Container>
       </Paper>
     </Tabs>
