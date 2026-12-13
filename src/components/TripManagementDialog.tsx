@@ -1,25 +1,65 @@
 import { useState } from 'react'
-import { Alert, Button, Group, Modal, Select, Stack, Text, TextInput } from '@mantine/core'
+import { Alert, Box, Button, Group, Modal, Stack, Text, TextInput } from '@mantine/core'
 import { DatePickerInput } from '@mantine/dates'
 import { useApp } from '../state/AppContext'
-import { sortedTrips, tripSelectOptions } from '../state/selectors'
-import { tripHasRecords } from '../lib/trips'
+import { sortedTrips } from '../state/selectors'
+import { createTrip, tripHasRecords } from '../lib/trips'
+import { tripColor } from '../theme/tripColors'
+import { SURFACE_VARIANT } from '../theme/theme'
 import type { Trip } from '../types'
+import { TripCreateModal } from './TripCreateModal'
 
 export function TripManagementDialog({ onClose }: { onClose: () => void }) {
-  const { state } = useApp()
-  const trips = sortedTrips(state.data)
-  const [tripId, setTripId] = useState<string | null>(state.filters.tripId === 'all' ? trips[0]?.id ?? null : state.filters.tripId)
+  const { state: { data }, persist } = useApp()
+  const trips = sortedTrips(data)
+  const [tripId, setTripId] = useState<string | null>(null)
+  const [creating, setCreating] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [createError, setCreateError] = useState(false)
   const trip = trips.find(({ id }) => id === tripId)
+
+  if (creating) {
+    return (
+      <TripCreateModal opened onClose={() => setCreating(false)} onCreate={async (title, date) => {
+        setBusy(true)
+        setCreateError(false)
+        const saved = await persist({ type: 'trip/add', trip: createTrip(title, date) })
+        setCreateError(!saved)
+        setBusy(false)
+      }} />
+    )
+  }
 
   return (
     <Modal opened onClose={() => { if (!busy) onClose() }} title="Управление выездами" centered>
-      <Stack gap="md">
-        <Select label="Выберите выезд" data={tripSelectOptions(trips)} value={tripId ?? null}
-          onChange={setTripId} allowDeselect={false} disabled={busy} />
-        {trip && <TripEditor key={trip.id} trip={trip} onClose={onClose} busy={busy} setBusy={setBusy} />}
-      </Stack>
+      {trip ? (
+        <TripEditor key={trip.id} trip={trip} onClose={() => setTripId(null)} busy={busy} setBusy={setBusy} />
+      ) : (
+        <Stack gap="sm">
+          {trips.length > 0 && (
+            <Stack component="ul" gap={0} m={0} p={0} style={{ listStyle: 'none' }}>
+              {trips.map(({ id, title }) => (
+                <Group component="li" key={id} wrap="nowrap" gap="xs" py="xs" style={{ borderBottom: `1px solid ${SURFACE_VARIANT}` }}>
+                  <Box w={12} h={12} bg={tripColor(id)} style={{ borderRadius: '50%', flexShrink: 0 }} aria-hidden />
+                  <Box style={{ minWidth: 0, flex: 1 }}>
+                    <Text fw={650} size="sm" style={{ overflowWrap: 'anywhere' }}>{title}</Text>
+                    <Text size="xs" c="dimmed">
+                      Заметки: {data.notes.filter((note) => note.tripId === id).length} · Замеры: {data.counts.filter((count) => count.tripId === id).length}
+                    </Text>
+                  </Box>
+                  <Button size="compact-sm" variant="subtle" disabled={busy} onClick={() => setTripId(id)}>
+                    Редактировать
+                  </Button>
+                </Group>
+              ))}
+            </Stack>
+          )}
+          {createError && <Alert role="alert" color="danger">Не удалось создать выезд. Попробуйте ещё раз.</Alert>}
+          <Group justify="flex-end">
+            <Button variant="light" disabled={busy} onClick={() => setCreating(true)}>Создать выезд</Button>
+          </Group>
+        </Stack>
+      )}
     </Modal>
   )
 }
@@ -87,7 +127,10 @@ function TripEditor({ trip, onClose, busy, setBusy }: {
         ) : (
           <>
             <Button disabled={linked || busy} color="danger" variant="subtle" onClick={() => { setError(null); setConfirming(true) }}>Удалить</Button>
-            <Button loading={busy} onClick={save}>Сохранить</Button>
+            <Group gap="xs" justify="flex-end">
+              <Button variant="default" disabled={busy} onClick={onClose}>Назад</Button>
+              <Button loading={busy} onClick={save}>Сохранить</Button>
+            </Group>
           </>
         )}
       </Group>

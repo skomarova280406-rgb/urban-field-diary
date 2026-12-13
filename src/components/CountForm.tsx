@@ -5,7 +5,8 @@ import { createId } from '../lib/format'
 import { createTrip } from '../lib/trips'
 import { useApp } from '../state/AppContext'
 import { sortedTrips, tripSelectOptions } from '../state/selectors'
-import { PRIMARY, SCREEN_TITLE, SURFACE } from '../theme/theme'
+import { DISPLAY_FONT, PRIMARY, SCREEN_TITLE, SURFACE } from '../theme/theme'
+import { isShortCount } from '../lib/counts'
 import { TripCreateModal } from './TripCreateModal'
 
 const PRESETS = ['5', '10', '15'].map((value) => ({ value, label: `${value} минут` }))
@@ -165,8 +166,8 @@ export function CountForm() {
           </Stack>
           <Paper p={{ base: 'md', xs: 'lg' }} bg="white" radius="lg" withBorder>
             <Stack gap="md">
-              <Text role="timer" aria-label="Оставшееся время" ta="center" ff="var(--mantine-font-family)"
-                fz="clamp(1.5rem, 7vw, 2.5rem)" fw={800} style={{ fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}>
+              <Text role="timer" aria-label="Оставшееся время" ta="center" ff={DISPLAY_FONT}
+                fz="clamp(1.5rem, 7vw, 2.5rem)" fw={400} style={{ fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}>
                 {validDuration ? time : '—:—'}
               </Text>
               <Group justify="space-between" wrap="nowrap" gap="xs">
@@ -177,7 +178,7 @@ export function CountForm() {
                 </Button>
                 <Stack gap={4} ta="center" ff="var(--mantine-font-family)" style={{ flex: 1, minWidth: 0 }}>
                   <Text size="sm" c="dimmed">Пешеходов</Text>
-                  <Text aria-live="polite" fz="clamp(1.75rem, 9vw, 3.5rem)" fw={800} lh={1.1}
+                  <Text aria-live="polite" ff={DISPLAY_FONT} fz="clamp(1.75rem, 9vw, 3.5rem)" fw={400} lh={1.1}
                     style={{ overflowWrap: 'anywhere', fontVariantNumeric: 'tabular-nums' }}>
                     {total}
                   </Text>
@@ -200,7 +201,12 @@ export function CountForm() {
                 </Button>
               )}
               {timer.phase === 'stopped' && (
-                <Button variant="default" disabled={saving} onClick={() => update({ type: 'reset' })}>Сбросить замер</Button>
+                <>
+                  {isShortCount(elapsed / 1000) && (
+                    <Text size="xs" c="dimmed">Короткий замер: оценка за час приблизительна</Text>
+                  )}
+                  <Button variant="default" disabled={saving} onClick={() => update({ type: 'reset' })}>Сбросить замер</Button>
+                </>
               )}
             </Stack>
           </Paper>

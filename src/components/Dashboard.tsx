@@ -17,25 +17,33 @@ import {
   ThemeIcon,
   Title,
 } from '@mantine/core'
-import { IconMapPin, IconNotes, IconPlus, IconSettings, IconStopwatch } from '@tabler/icons-react'
+import { IconMapPin, IconNotes, IconPlus, IconStopwatch } from '@tabler/icons-react'
 import { useApp } from '../state/AppContext'
 import { sortedTrips, tripTitle, visibleNotes } from '../state/selectors'
 import { SOURCES, TOPICS } from '../constants'
 import type { Note } from '../types'
 import { createTrip } from '../lib/trips'
 import { downloadBackup, downloadGeoJson } from '../lib/export'
-import { tripColor } from '../theme/tripColors'
-import { CREAM, DISPLAY_TITLE, MUTED, PRIMARY, SURFACE, SURFACE_VARIANT } from '../theme/theme'
+import { CREAM, DISPLAY_TITLE, INK, PRIMARY, SURFACE, SURFACE_VARIANT } from '../theme/theme'
 import { useDeleteNote } from '../hooks/useDeleteNote'
 import { NoteCard } from './NoteCard'
 import { CountsPanel } from './CountsPanel'
+import { TripFilter } from './TripFilter'
 import { TripManagementDialog } from './TripManagementDialog'
 import { TripCreateModal } from './TripCreateModal'
+
+const dashboardMaxWidth = 1280
+const dashboardGutter = 12
 
 const safeAreaInline = {
   paddingLeft: 'max(var(--mantine-spacing-md), env(safe-area-inset-left, 0px))',
   paddingRight: 'max(var(--mantine-spacing-md), env(safe-area-inset-right, 0px))',
 }
+
+const dockControlSize = 44
+const dockPadding = 4
+const dockGap = 12
+const dockClearance = `calc(${dockControlSize + dockPadding * 2 + 2 + dockGap + 12}px + env(safe-area-inset-bottom, 0px))`
 
 export function Dashboard() {
   const { state, dispatch } = useApp()
@@ -70,11 +78,12 @@ export function Dashboard() {
       keepMounted={false}
       variant="pills"
       h="100dvh"
+      pos="relative"
       style={{ display: 'flex', flexDirection: 'column' }}
     >
       <Box pos="relative" style={{ flex: 1, minHeight: 0 }}>
-        <Box component="main" ref={contentRef} h="100%" style={{ overflowY: 'auto' }}>
-          <Container size={1120} style={safeAreaInline} pb="lg">
+        <Box component="main" ref={contentRef} h="100%" style={{ overflowY: 'auto', scrollPaddingBottom: dockClearance }}>
+          <Container size={dashboardMaxWidth} style={safeAreaInline} pb={dockClearance}>
             <Box pt="calc(var(--mantine-spacing-xl) + env(safe-area-inset-top, 0px))" pb="md">
               <Group justify="space-between" gap="sm">
                 <Box>
@@ -109,31 +118,46 @@ export function Dashboard() {
         </Box>
       </Box>
 
-      <Paper component="nav" aria-label="Навигация дневника" radius={0} bg={SURFACE} pt="xs"
-        pb="calc(var(--mantine-spacing-xs) + env(safe-area-inset-bottom, 0px))"
-        style={{ flexShrink: 0, borderTop: `1px solid ${SURFACE_VARIANT}` }}>
-        <Container size={720} style={safeAreaInline}>
-          <Group gap="sm" wrap="nowrap">
-          <Tabs.List aria-label="Разделы дневника" style={{ flex: 1, minWidth: 0, flexWrap: 'nowrap', gap: 'var(--mantine-spacing-xs)' }}>
-            <Tabs.Tab value="notes" mih={48} px="xs" style={{ flex: '1 1 0', minWidth: 0 }}
-              c={tab === 'notes' ? SURFACE : MUTED} fw={700} leftSection={<IconNotes size={18} aria-hidden />}>
-              Заметки
-            </Tabs.Tab>
-            <Tabs.Tab value="counts" mih={48} px="xs" style={{ flex: '1 1 0', minWidth: 0 }}
-              c={tab === 'counts' ? SURFACE : MUTED} fw={700} leftSection={<IconStopwatch size={18} aria-hidden />}>
-              Замеры
-            </Tabs.Tab>
-          </Tabs.List>
-          <ActionIcon size={48} radius="xl" style={{ flexShrink: 0 }}
-            aria-label={tab === 'counts' ? 'Новый замер' : 'Новая заметка'}
-            onClick={() => dispatch({
-              type: 'screen/set',
-              screen: { name: tab === 'counts' ? 'counter' : 'note-form' },
-            })}>
-            <IconPlus size={25} aria-hidden />
-          </ActionIcon>
-          </Group>
-        </Container>
+      <Paper
+        component="nav"
+        aria-label="Навигация дневника"
+        pos="absolute"
+        bg={SURFACE}
+        radius="xl"
+        shadow="none"
+        p={dockPadding}
+        style={{
+          insetInlineStart: 'max(12px, env(safe-area-inset-left, 0px))',
+          insetInlineEnd: 'max(12px, env(safe-area-inset-right, 0px))',
+          bottom: `calc(${dockGap}px + env(safe-area-inset-bottom, 0px))`,
+          marginInline: 'auto',
+          width: 'max-content',
+          maxWidth: 'calc(100% - max(12px, env(safe-area-inset-left, 0px)) - max(12px, env(safe-area-inset-right, 0px)))',
+          border: `1px solid ${SURFACE_VARIANT}`,
+          display: 'flex',
+          alignItems: 'center',
+          gap: dockPadding,
+          zIndex: 110,
+        }}
+      >
+        <Tabs.List aria-label="Разделы дневника" style={{ minWidth: 0, flexWrap: 'nowrap', gap: dockPadding }}>
+          <Tabs.Tab value="notes" mih={dockControlSize} px={{ base: 'xs', xs: 'md' }} style={{ borderRadius: 'var(--mantine-radius-xl)' }}
+            bg={tab === 'notes' ? SURFACE_VARIANT : 'transparent'} c={tab === 'notes' ? INK : 'dimmed'} fw={650} leftSection={<IconNotes size={18} aria-hidden />}>
+            Заметки
+          </Tabs.Tab>
+          <Tabs.Tab value="counts" mih={dockControlSize} px={{ base: 'xs', xs: 'md' }} style={{ borderRadius: 'var(--mantine-radius-xl)' }}
+            bg={tab === 'counts' ? SURFACE_VARIANT : 'transparent'} c={tab === 'counts' ? INK : 'dimmed'} fw={650} leftSection={<IconStopwatch size={18} aria-hidden />}>
+            Замеры
+          </Tabs.Tab>
+        </Tabs.List>
+        <ActionIcon size={dockControlSize} radius={999} bg={PRIMARY} style={{ flexShrink: 0 }}
+          aria-label={tab === 'counts' ? 'Новый замер' : 'Новая заметка'}
+          onClick={() => dispatch({
+            type: 'screen/set',
+            screen: { name: tab === 'counts' ? 'counter' : 'note-form' },
+          })}>
+          <IconPlus size={22} aria-hidden />
+        </ActionIcon>
       </Paper>
     </Tabs>
   )
@@ -149,14 +173,6 @@ function NotesPanel() {
 
   const notes = useMemo(() => visibleNotes(data, filters), [data, filters])
   const trips = useMemo(() => sortedTrips(data), [data])
-
-  const tripOptions = useMemo(
-    () => [
-      { value: 'all', label: 'Все выезды' },
-      ...trips.map((trip) => ({ value: trip.id, label: trip.title })),
-    ],
-    [trips],
-  )
 
   const topicOptions = useMemo(
     () => [
@@ -182,48 +198,15 @@ function NotesPanel() {
   return (
     <>
       <Box py="xs" bg={CREAM} style={{ position: 'sticky', top: 0, zIndex: 100 }}>
-        <Box maw={{ base: '100%', md: 820 }} mx="auto">
-          <Grid gap="sm" align="flex-end">
+        <Grid gap={dashboardGutter} align="flex-end">
           <Grid.Col span={{ base: 12, md: 4 }}>
-            <Group gap="xs" align="flex-end" wrap="nowrap">
-            <Select
-              style={{ flex: 1, minWidth: 0 }}
-              label="Выезд"
-              data={tripOptions}
+            <TripFilter
+              trips={trips}
               value={filters.tripId}
-              onChange={(value) =>
-                dispatch({ type: 'filters/set', filters: { tripId: value ?? 'all' } })
-              }
-              size="sm"
-              allowDeselect={false}
-              checkIconPosition="right"
-              comboboxProps={{ withinPortal: true }}
-              renderOption={({ option }) => {
-                const trip = trips.find((item) => item.id === option.value)
-                return (
-                  <Group gap={8} wrap="nowrap">
-                    {trip ? (
-                      <Box
-                        w={10}
-                        h={10}
-                        style={{
-                          borderRadius: 999,
-                          backgroundColor: tripColor(trip.id),
-                          flexShrink: 0,
-                        }}
-                      />
-                    ) : null}
-                    <span>{option.label}</span>
-                  </Group>
-                )
-              }}
+              onChange={(tripId) => dispatch({ type: 'filters/set', filters: { tripId } })}
+              onCreate={() => setTripModalOpened(true)}
+              onManage={() => setTripManagementOpened(true)}
             />
-            {!noTrips && (
-              <ActionIcon size={36} variant="default" aria-label="Управление выездами" onClick={() => setTripManagementOpened(true)}>
-                <IconSettings size={19} aria-hidden />
-              </ActionIcon>
-            )}
-            </Group>
           </Grid.Col>
 
           <Grid.Col span={{ base: 6, md: 4 }}>
@@ -256,7 +239,6 @@ function NotesPanel() {
             />
           </Grid.Col>
         </Grid>
-        </Box>
       </Box>
 
       {filtersActive && (
@@ -308,7 +290,7 @@ function NotesPanel() {
             </Stack>
           </Box>
         ) : (
-          <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing={12}>
+          <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing={dashboardGutter}>
             {notes.map((note) => (
               <NoteCard
                 key={note.id}
