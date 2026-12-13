@@ -54,8 +54,20 @@ function readDataUrl(blob: Blob): Promise<string> {
   })
 }
 
-export async function downloadBackup(username: string | null) {
-  const { data, records } = await withDataLock(async () => {
+export async function downloadBackup(
+  username: string | null,
+  cloudData?: AppData,
+  cloudPhoto?: (photoId: string) => Promise<Blob>,
+) {
+  const { data, records } = cloudData
+    ? {
+      data: cloudData,
+      records: await Promise.all(Array.from(new Set(cloudData.notes.flatMap(({ photoId }) => photoId ? [photoId] : [])), async (id) => {
+        const blob = cloudPhoto ? await cloudPhoto(id) : undefined
+        return blob ? { id, blob, width: 0, height: 0, createdAt: '' } : undefined
+      })),
+    }
+    : await withDataLock(async () => {
     const data = readData()
     const ids = new Set(data.notes.flatMap(({ photoId }) => photoId ? [photoId] : []))
     const records = await Promise.all(Array.from(ids, getPhoto))
