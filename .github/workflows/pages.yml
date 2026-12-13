@@ -19,6 +19,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v6
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Set up Node.js
         uses: actions/setup-node@v6
@@ -62,6 +63,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v6
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Set up Node.js
         uses: actions/setup-node@v6
@@ -70,6 +72,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps --only-shell chromium
+      - name: Verify smoke revision and selectors
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          actual_sha=$(git rev-parse HEAD)
+          printf 'Expected SHA: %s\nCheckout SHA: %s\n' "$EXPECTED_SHA" "$actual_sha"
+          test "$actual_sha" = "$EXPECTED_SHA"
+          grep -nE 'getByLabel\(/\^(Email|Пароль)' tests/pages.smoke.ts
       - run: npm run test:smoke
         env:
           SMOKE_EMAIL: ${{ secrets.SMOKE_EMAIL }}
