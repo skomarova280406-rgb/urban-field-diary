@@ -15,10 +15,12 @@ test('заметка с геометкой сохраняется после п�
   expect(response?.ok()).toBe(true)
   expect(page.url()).toBe(baseURL)
 
-  await expect(page.getByRole('heading', { name: 'Вход в полевой дневник' })).toBeVisible()
-  await expect(page.getByText('Учебный режим. Записи хранятся в этом браузере и доступны всем, кто использует его профиль. Не вводите личные данные', { exact: true })).toBeVisible()
-  await expect(page.getByLabel('Пароль', { exact: true })).toHaveCount(0)
-  await page.getByLabel('Имя', { exact: true }).fill(`Smoke ${runId}`)
+  const email = process.env.SMOKE_EMAIL
+  const password = process.env.SMOKE_PASSWORD
+  if (!email || !password) throw new Error('Для smoke-теста нужны SMOKE_EMAIL и SMOKE_PASSWORD тестового аккаунта.')
+  await expect(page.getByRole('heading', { name: 'Вход в дневник' })).toBeVisible()
+  await page.getByLabel('Email', { exact: true }).fill(email)
+  await page.getByLabel('Пароль', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Войти', exact: true }).click()
 
   await page.getByRole('button', { name: 'Создать выезд', exact: true }).click()

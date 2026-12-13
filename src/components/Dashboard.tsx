@@ -31,6 +31,8 @@ import { CountsPanel } from './CountsPanel'
 import { TripFilter } from './TripFilter'
 import { TripManagementDialog } from './TripManagementDialog'
 import { TripCreateModal } from './TripCreateModal'
+import { useAuth } from '../auth/useAuth'
+import { cloudPhotoBlob } from '../lib/cloudDiary'
 
 const dashboardMaxWidth = 1280
 const dashboardGutter = 12
@@ -47,6 +49,7 @@ const dockClearance = `calc(${dockControlSize + dockPadding * 2 + 2 + dockGap + 
 
 export function Dashboard() {
   const { state, dispatch } = useApp()
+  const { signOut, user } = useAuth()
   const [tab, setTab] = useState<string | null>('notes')
   const [exportFormat, setExportFormat] = useState<'json' | 'geojson' | null>(null)
   const [exportPending, setExportPending] = useState(false)
@@ -66,7 +69,10 @@ export function Dashboard() {
     setExportError(null)
     setExportPending(true)
     try {
-      if (format === 'json') await downloadBackup(state.username)
+      if (format === 'json') {
+        if (!user) throw new Error('Сессия завершена. Войдите снова.')
+        await downloadBackup(state.username, state.data, (photoId) => cloudPhotoBlob(user, photoId))
+      }
       else downloadGeoJson(state.data, visibleNotes(state.data, state.filters))
     } catch (error) {
       console.error('Не удалось экспортировать данные дневника', error)
@@ -109,7 +115,7 @@ export function Dashboard() {
                       <Menu.Item onClick={() => setExportFormat('json')}>Скачать JSON-бэкап</Menu.Item>
                     </Menu.Dropdown>
                   </Menu>
-                  <Button variant="default" size="sm" onClick={() => dispatch({ type: 'auth/logout' })}>
+                  <Button variant="default" size="sm" onClick={() => void signOut()}>
                     Выйти
                   </Button>
                 </Group>
