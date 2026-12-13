@@ -17,7 +17,7 @@ import {
   ThemeIcon,
   Title,
 } from '@mantine/core'
-import { IconMapPin, IconNotes, IconPlus, IconStopwatch } from '@tabler/icons-react'
+import { IconMapPin, IconNotes, IconPlus, IconSettings, IconStopwatch } from '@tabler/icons-react'
 import { useApp } from '../state/AppContext'
 import { sortedTrips, tripTitle, visibleNotes } from '../state/selectors'
 import { SOURCES, TOPICS } from '../constants'
@@ -29,6 +29,7 @@ import { CREAM, DISPLAY_TITLE, MUTED, PRIMARY, SURFACE, SURFACE_VARIANT } from '
 import { useDeleteNote } from '../hooks/useDeleteNote'
 import { NoteCard } from './NoteCard'
 import { CountsPanel } from './CountsPanel'
+import { TripManagementDialog } from './TripManagementDialog'
 import { TripCreateModal } from './TripCreateModal'
 
 const createButtonSize = 56
@@ -148,6 +149,7 @@ function NotesPanel() {
   const { state, dispatch, persist } = useApp()
   const { data, filters } = state
   const [tripModalOpened, setTripModalOpened] = useState(false)
+  const [tripManagementOpened, setTripManagementOpened] = useState(false)
   const [noteToDelete, setNoteToDelete] = useState<Note | null>(null)
   const removeNote = useDeleteNote()
 
@@ -189,7 +191,9 @@ function NotesPanel() {
         <Box maw={{ base: '100%', md: 820 }} mx="auto">
           <Grid gap="sm" align="flex-end">
           <Grid.Col span={{ base: 12, md: 4 }}>
+            <Group gap="xs" align="flex-end" wrap="nowrap">
             <Select
+              style={{ flex: 1, minWidth: 0 }}
               label="Выезд"
               data={tripOptions}
               value={filters.tripId}
@@ -220,6 +224,12 @@ function NotesPanel() {
                 )
               }}
             />
+            {!noTrips && (
+              <ActionIcon size={36} variant="default" aria-label="Управление выездами" onClick={() => setTripManagementOpened(true)}>
+                <IconSettings size={19} aria-hidden />
+              </ActionIcon>
+            )}
+            </Group>
           </Grid.Col>
 
           <Grid.Col span={{ base: 6, md: 4 }}>
@@ -323,6 +333,7 @@ function NotesPanel() {
         )}
       </Box>
 
+      {tripManagementOpened && <TripManagementDialog onClose={() => setTripManagementOpened(false)} />}
       <TripCreateModal
         opened={tripModalOpened}
         onClose={() => setTripModalOpened(false)}
