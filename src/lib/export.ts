@@ -2,7 +2,8 @@ import { SOURCES, TOPICS } from '../constants'
 import { tripTitle } from '../state/selectors'
 import type { AppData, Note } from '../types'
 import { wrapLongitude } from './format'
-import { getAllPhotos } from './photos'
+import { getPhoto } from './photos'
+import { readData, withDataLock } from './storage'
 
 function downloadJson(value: unknown, filename: string, mimeType: string) {
   const blob = new Blob([JSON.stringify(value, null, 2)], { type: mimeType })
@@ -53,11 +54,17 @@ function readDataUrl(blob: Blob): Promise<string> {
   })
 }
 
-export async function downloadBackup(data: AppData, username: string | null) {
-  const records = await getAllPhotos()
-  const photos = await Promise.all(records.map(async ({ blob, ...metadata }) => ({
-    ...metadata,
-    dataUrl: await readDataUrl(blob),
-  })))
+export async function downloadBackup(username: string | null) {
+  const { data, records } = await withDataLock(async () => {
+    const data = readData()
+    const ids = new Set(data.notes.flatMap(({ photoId }) => photoId ? [photoId] : []))
+    const records = await Promise.all(Array.from(ids, getPhoto))
+    return { data, records }
+  })
+  const photos = await Promise.all(records.flatMap((record) => {
+    if (!record) return []
+    const { blob, ...metadata } = record
+    return [readDataUrl(blob).then((dataUrl) => ({ ...metadata, dataUrl }))]
+  }))
   downloadJson({ ...data, username, photos }, 'fieldnotes-backup.json', 'application/json')
 }

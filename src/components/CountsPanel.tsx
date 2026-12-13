@@ -11,7 +11,7 @@ const wholeNumber = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 })
 const decimalNumber = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 })
 
 export function CountsPanel() {
-  const { state: { data }, deleteCount } = useApp()
+  const { state: { data }, persist } = useApp()
   const [selectedCount, setSelectedCount] = useState<FlowCount | null>(null)
   const [deleteError, setDeleteError] = useState(false)
 
@@ -20,9 +20,9 @@ export function CountsPanel() {
     setDeleteError(false)
   }
 
-  function confirmDelete() {
+  async function confirmDelete() {
     if (!selectedCount) return
-    if (deleteCount(selectedCount.id)) closeConfirmation()
+    if (await persist({ type: 'count/delete', countId: selectedCount.id })) closeConfirmation()
     else setDeleteError(true)
   }
 

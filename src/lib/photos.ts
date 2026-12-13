@@ -14,7 +14,7 @@ let dbPromise: Promise<IDBDatabase> | null = null
 
 function openDb(): Promise<IDBDatabase> {
   if (dbPromise) return dbPromise
-  dbPromise = new Promise((resolve, reject) => {
+  dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION)
     request.onupgradeneeded = () => {
       const db = request.result
@@ -22,8 +22,18 @@ function openDb(): Promise<IDBDatabase> {
         db.createObjectStore(STORE_NAME, { keyPath: 'id' })
       }
     }
-    request.onsuccess = () => resolve(request.result)
+    request.onsuccess = () => {
+      const db = request.result
+      db.onversionchange = () => {
+        db.close()
+        dbPromise = null
+      }
+      resolve(db)
+    }
     request.onerror = () => reject(request.error ?? new Error('Не удалось открыть IndexedDB'))
+  }).catch((error: unknown) => {
+    dbPromise = null
+    throw error
   })
   return dbPromise
 }
@@ -37,8 +47,10 @@ function runTransaction<T>(
       new Promise<T>((resolve, reject) => {
         const transaction = db.transaction(STORE_NAME, mode)
         const request = action(transaction.objectStore(STORE_NAME))
-        request.onsuccess = () => resolve(request.result)
-        request.onerror = () => reject(request.error ?? new Error('Ошибка IndexedDB'))
+        let failure: DOMException | null = null
+        transaction.oncomplete = () => resolve(request.result)
+        request.onerror = () => { failure = request.error }
+        transaction.onabort = () => reject(failure ?? transaction.error ?? new Error('Операция IndexedDB отменена'))
       }),
   )
 }
@@ -49,10 +61,6 @@ export function putPhoto(record: PhotoRecord): Promise<void> {
 
 export function getPhoto(id: string): Promise<PhotoRecord | undefined> {
   return runTransaction<PhotoRecord | undefined>('readonly', (store) => store.get(id))
-}
-
-export function getAllPhotos(): Promise<PhotoRecord[]> {
-  return runTransaction<PhotoRecord[]>('readonly', (store) => store.getAll())
 }
 
 export function deletePhoto(id: string): Promise<void> {

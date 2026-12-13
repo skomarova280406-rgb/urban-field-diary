@@ -43,13 +43,15 @@ function updateTimer(timer: Timer, action: TimerAction): Timer {
 }
 
 export function CountForm() {
-  const { state, dispatch } = useApp()
+  const { state, dispatch, persist } = useApp()
   const trips = sortedTrips(state.data)
   const [tripId, setTripId] = useState<string | null>(
     trips.find(({ id }) => id === state.filters.tripId)?.id ?? trips[0]?.id ?? null,
   )
   const [tripModalOpened, setTripModalOpened] = useState(false)
   const [discardOpened, setDiscardOpened] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
   const [minutes, setMinutes] = useState<number | string>(10)
   const [timer, update] = useReducer(updateTimer, { phase: 'ready' })
   const enteredLimit = typeof minutes === 'number' ? minutes * 60_000 : 0
@@ -73,19 +75,22 @@ export function CountForm() {
   }
 
   function requestClose() {
+    if (saving) return
     if (configuring) close()
     else setDiscardOpened(true)
   }
 
-  function addTrip(title: string, date: string) {
+  async function addTrip(title: string, date: string) {
     const trip = createTrip(title, date)
-    dispatch({ type: 'trip/add', trip })
-    setTripId(trip.id)
+    if (await persist({ type: 'trip/add', trip })) setTripId(trip.id)
+    else setSaveError('Не удалось сохранить выезд. Попробуйте ещё раз.')
   }
 
-  function save() {
-    if (!tripId || timer.phase !== 'stopped') return
-    dispatch({
+  async function save() {
+    if (!tripId || timer.phase !== 'stopped' || saving) return
+    setSaving(true)
+    setSaveError(null)
+    const saved = await persist({
       type: 'count/add',
       count: {
         id: createId(),
@@ -95,6 +100,9 @@ export function CountForm() {
         createdAt: new Date().toISOString(),
       },
     })
+    setSaving(false)
+    if (saved) close()
+    else setSaveError('Не удалось сохранить замер. Попробуйте ещё раз.')
   }
 
   return (
@@ -198,16 +206,17 @@ export function CountForm() {
                 </Button>
               )}
               {timer.phase === 'stopped' && (
-                <Button variant="default" onClick={() => update({ type: 'reset' })}>Сбросить замер</Button>
+                <Button variant="default" disabled={saving} onClick={() => update({ type: 'reset' })}>Сбросить замер</Button>
               )}
             </Stack>
           </Paper>
         </Stack>
       </Box>
       <Paper radius={0} p="md" style={{ flexShrink: 0 }}>
+        {saveError && <Text role="alert" c="danger" maw={480} mx="auto" mb="xs">{saveError}</Text>}
         <Group justify="flex-end" maw={480} mx="auto">
-          <Button variant="default" onClick={requestClose}>Отмена</Button>
-          <Button disabled={timer.phase !== 'stopped'} onClick={save}>Сохранить</Button>
+          <Button variant="default" disabled={saving} onClick={requestClose}>Отмена</Button>
+          <Button disabled={timer.phase !== 'stopped' || saving} onClick={save}>Сохранить</Button>
         </Group>
       </Paper>
       <TripCreateModal opened={tripModalOpened} onClose={() => setTripModalOpened(false)} onCreate={addTrip} />

@@ -69,30 +69,52 @@ function normalizeCount(raw: unknown): FlowCount | null {
   return { id, tripId, total, duration, createdAt }
 }
 
+export function readData(): AppData {
+  const raw = localStorage.getItem(STORAGE_KEY)
+  if (raw === null) return emptyData()
+  const parsed: unknown = JSON.parse(raw)
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new Error('Не удалось прочитать данные дневника в браузере.')
+  }
+  const data = parsed as Record<string, unknown>
+  return {
+    schemaVersion: 2,
+    trips: Array.isArray(data.trips)
+      ? data.trips.map(normalizeTrip).filter((item): item is Trip => item !== null)
+      : [],
+    notes: Array.isArray(data.notes)
+      ? data.notes.map(normalizeNote).filter((item): item is Note => item !== null)
+      : [],
+    // В v1 массив был зарезервирован. При миграции начинаем с пустого списка замеров.
+    counts: data.schemaVersion === 2 && Array.isArray(data.counts)
+      ? data.counts.map(normalizeCount).filter((item): item is FlowCount => item !== null)
+      : [],
+  }
+}
+
 export function loadData(): AppData {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return EMPTY_DATA
-    const parsed: unknown = JSON.parse(raw)
-    if (typeof parsed !== 'object' || parsed === null) return EMPTY_DATA
-    const data = parsed as Record<string, unknown>
-    return {
-      schemaVersion: 2,
-      trips: Array.isArray(data.trips)
-        ? data.trips.map(normalizeTrip).filter((item): item is Trip => item !== null)
-        : [],
-      notes: Array.isArray(data.notes)
-        ? data.notes.map(normalizeNote).filter((item): item is Note => item !== null)
-        : [],
-      // В v1 массив был зарезервирован. При миграции начинаем с пустого списка замеров.
-      counts: data.schemaVersion === 2 && Array.isArray(data.counts)
-        ? data.counts.map(normalizeCount).filter((item): item is FlowCount => item !== null)
-        : [],
-    }
+    return readData()
   } catch (error) {
     console.error('Не удалось прочитать данные из localStorage', error)
     return EMPTY_DATA
   }
+}
+
+let pendingWrite: Promise<unknown> = Promise.resolve()
+
+export function withDataLock<T>(operation: (canCleanPhotos: boolean) => T | Promise<T>): Promise<T> {
+  if (globalThis.navigator?.locks) {
+    return navigator.locks.request(STORAGE_KEY, () => operation(true))
+  }
+  // Без межвкладочной блокировки изменяем записи, но оставляем старые фотографии.
+  const next = pendingWrite.then(() => operation(false))
+  pendingWrite = next.catch(() => undefined)
+  return next
+}
+
+export function writeData(data: AppData): void {
+  if (!saveData(data)) throw new Error('Не удалось записать данные дневника в браузере. Попробуйте ещё раз.')
 }
 
 export function saveData(data: AppData): boolean {

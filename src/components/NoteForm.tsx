@@ -25,7 +25,7 @@ import { noteById, sortedTrips, tripSelectOptions } from '../state/selectors'
 import { compressImage, type CompressedPhoto } from '../lib/image'
 import { createId, formatCoords, wrapLongitude } from '../lib/format'
 import { createTrip } from '../lib/trips'
-import { deletePhoto, putPhoto } from '../lib/photos'
+import { persistNote } from '../lib/notePersistence'
 import { usePhotoUrl } from '../hooks/usePhotoUrl'
 import { INK, SURFACE_VARIANT, CREAM } from '../theme/theme'
 import { MapPicker } from './MapPicker'
@@ -40,9 +40,9 @@ interface PhotoDraft extends CompressedPhoto {
 }
 
 export function NoteForm({ noteId }: NoteFormProps) {
-  const { state, dispatch } = useApp()
+  const { state, dispatch, persist } = useApp()
   const removeNote = useDeleteNote()
-  const editing = noteId ? noteById(state.data, noteId) : undefined
+  const [editing] = useState(() => noteId ? noteById(state.data, noteId) : undefined)
   const trips = sortedTrips(state.data)
   const existingPhotoUrl = usePhotoUrl(editing?.photoId ?? null)
 
@@ -94,10 +94,10 @@ export function NoteForm({ noteId }: NoteFormProps) {
     }
   }, [photo])
 
-  const handleTripCreate = (title: string, date: string) => {
+  const handleTripCreate = async (title: string, date: string) => {
     const trip = createTrip(title, date)
-    dispatch({ type: 'trip/add', trip })
-    setTripId(trip.id)
+    if (await persist({ type: 'trip/add', trip })) setTripId(trip.id)
+    else setError('Не удалось сохранить выезд. Попробуйте ещё раз.')
   }
 
   const requestGeolocation = () => {
@@ -143,6 +143,7 @@ export function NoteForm({ noteId }: NoteFormProps) {
   const displayedPhotoUrl = photo?.previewUrl ?? (photoRemoved ? null : existingPhotoUrl)
 
   const save = async () => {
+    if (busy) return
     if (!tripId) {
       setError('Выберите выезд для заметки')
       return
@@ -171,28 +172,21 @@ export function NoteForm({ noteId }: NoteFormProps) {
     setBusy(true)
     setError(null)
     try {
-      let photoId: string | null = photoRemoved ? null : editing?.photoId ?? null
-
-      if (photo) {
-        const nextPhotoId = createId()
-        await putPhoto({
-          id: nextPhotoId,
+      const now = new Date().toISOString()
+      const nextPhoto = photo
+        ? {
+          id: createId(),
           blob: photo.blob,
           width: photo.width,
           height: photo.height,
-          createdAt: new Date().toISOString(),
-        })
-        photoId = nextPhotoId
-        if (editing?.photoId) await deletePhoto(editing.photoId).catch(() => undefined)
-      } else if (photoRemoved && editing?.photoId) {
-        await deletePhoto(editing.photoId).catch(() => undefined)
-      }
+          createdAt: now,
+        }
+        : undefined
 
-      const now = new Date().toISOString()
       const note: Note = {
         id: editing?.id ?? createId(),
         tripId,
-        photoId,
+        photoId: nextPhoto?.id ?? (photoRemoved ? null : editing?.photoId ?? null),
         lat: point.lat,
         lng: wrapLongitude(point.lng),
         topic: topic as TopicId,
@@ -204,7 +198,9 @@ export function NoteForm({ noteId }: NoteFormProps) {
         updatedAt: editing ? now : null,
       }
 
-      dispatch({ type: 'note/save', note })
+      const { data, cleanupWarning } = await persistNote(note, editing, nextPhoto)
+      dispatch({ type: 'data/set', data })
+      dispatch({ type: 'storage/notice', message: cleanupWarning ?? null })
       // чтобы сохранённая заметка точно попала в ленту
       dispatch({ type: 'filters/reset' })
       close()
@@ -216,11 +212,14 @@ export function NoteForm({ noteId }: NoteFormProps) {
   }
 
   const remove = async () => {
-    if (!editing) return
+    if (!editing || busy) return
     setBusy(true)
+    setError(null)
     try {
       await removeNote(editing)
       close()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не удалось удалить заметку. Попробуйте ещё раз.')
     } finally {
       setBusy(false)
     }
@@ -229,7 +228,7 @@ export function NoteForm({ noteId }: NoteFormProps) {
   return (
     <Modal
       opened
-      onClose={close}
+      onClose={() => { if (!busy) close() }}
       fullScreen
       title={editing ? 'Редактирование заметки' : 'Новая заметка'}
       styles={{
@@ -448,7 +447,7 @@ export function NoteForm({ noteId }: NoteFormProps) {
         }}
       >
         {error && (
-          <Alert color="danger" variant="light" title="Не удалось сохранить" py={6}>
+          <Alert role="alert" color="danger" variant="light" py={6}>
             {error}
           </Alert>
         )}
@@ -458,6 +457,7 @@ export function NoteForm({ noteId }: NoteFormProps) {
               color="danger"
               variant="subtle"
               leftSection={<IconTrash size={16} />}
+              disabled={busy}
               onClick={() => setConfirmDelete(true)}
             >
               Удалить
@@ -466,7 +466,7 @@ export function NoteForm({ noteId }: NoteFormProps) {
             <span />
           )}
           <Group gap="xs" style={{ marginLeft: 'auto' }}>
-            <Button variant="default" onClick={close}>
+            <Button variant="default" onClick={close} disabled={busy}>
               Отмена
             </Button>
             <Button onClick={save} disabled={busy}>

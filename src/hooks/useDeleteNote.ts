@@ -1,10 +1,10 @@
 import { useCallback } from 'react'
 import type { Note } from '../types'
 import { useApp } from '../state/AppContext'
-import { deletePhoto } from '../lib/photos'
+import { removePersistedNote } from '../lib/notePersistence'
 
 /**
- * Удаляет заметку вместе с её фото. Ошибки IndexedDB не мешают удалить запись.
+ * Подтверждает удаление заметки до очистки связанного фото.
  * Закрытие экрана/модалки остаётся на вызывающем компоненте.
  */
 export function useDeleteNote(): (note: Note) => Promise<void> {
@@ -12,8 +12,9 @@ export function useDeleteNote(): (note: Note) => Promise<void> {
 
   return useCallback(
     async (note: Note) => {
-      if (note.photoId) await deletePhoto(note.photoId).catch(() => undefined)
-      dispatch({ type: 'note/delete', noteId: note.id })
+      const { data, cleanupWarning } = await removePersistedNote(note)
+      dispatch({ type: 'data/set', data })
+      dispatch({ type: 'storage/notice', message: cleanupWarning ?? null })
     },
     [dispatch],
   )

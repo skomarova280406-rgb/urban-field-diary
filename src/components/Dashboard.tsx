@@ -54,7 +54,7 @@ export function Dashboard() {
     setBackupError(false)
     setBackupPending(true)
     try {
-      await downloadBackup(state.data, state.username)
+      await downloadBackup(state.username)
     } catch (error) {
       console.error('Не удалось создать JSON-бэкап', error)
       setBackupError(true)
@@ -101,6 +101,7 @@ export function Dashboard() {
                 </Group>
               </Group>
               {backupError && <Text role="alert" c="danger" mt="sm">Не удалось скачать JSON-бэкап. Попробуйте ещё раз.</Text>}
+              {state.storageNotice && <Text role="alert" c="danger" mt="sm">{state.storageNotice}</Text>}
             </Box>
             <Tabs.Panel value="notes"><NotesPanel /></Tabs.Panel>
             <Tabs.Panel value="counts"><CountsPanel /></Tabs.Panel>
@@ -144,7 +145,7 @@ export function Dashboard() {
 }
 
 function NotesPanel() {
-  const { state, dispatch } = useApp()
+  const { state, dispatch, persist } = useApp()
   const { data, filters } = state
   const [tripModalOpened, setTripModalOpened] = useState(false)
   const [noteToDelete, setNoteToDelete] = useState<Note | null>(null)
@@ -325,7 +326,10 @@ function NotesPanel() {
       <TripCreateModal
         opened={tripModalOpened}
         onClose={() => setTripModalOpened(false)}
-        onCreate={(title, date) => dispatch({ type: 'trip/add', trip: createTrip(title, date) })}
+        onCreate={async (title, date) => {
+          const saved = await persist({ type: 'trip/add', trip: createTrip(title, date) })
+          dispatch({ type: 'storage/notice', message: saved ? null : 'Не удалось сохранить выезд. Попробуйте ещё раз.' })
+        }}
       />
 
       <Modal
@@ -345,10 +349,15 @@ function NotesPanel() {
             </Button>
             <Button
               color="danger"
-              onClick={() => {
+              onClick={async () => {
                 const note = noteToDelete
                 setNoteToDelete(null)
-                if (note) void removeNote(note)
+                if (!note) return
+                try {
+                  await removeNote(note)
+                } catch (error) {
+                  dispatch({ type: 'storage/notice', message: error instanceof Error ? error.message : 'Не удалось удалить заметку.' })
+                }
               }}
             >
               Удалить

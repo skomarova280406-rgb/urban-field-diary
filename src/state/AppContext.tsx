@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, type ReactNode } from 'react'
-import type { AppData, Filters, FlowCount, Note, Screen, Trip } from '../types'
-import { loadData, saveData } from '../lib/storage'
+import type { AppData, Filters, FlowCount, Screen, Trip } from '../types'
+import { loadData, readData, withDataLock, writeData } from '../lib/storage'
 import { EMPTY_FILTERS } from './selectors'
 
 const USERNAME_KEY = 'fieldnotes.username'
@@ -10,16 +10,19 @@ export interface AppState {
   filters: Filters
   screen: Screen
   username: string | null
+  storageNotice: string | null
 }
+
+type DataAction =
+  | { type: 'trip/add'; trip: Trip }
+  | { type: 'count/add'; count: FlowCount }
+  | { type: 'count/delete'; countId: string }
 
 type Action =
   | { type: 'auth/login'; username: string }
   | { type: 'auth/logout' }
-  | { type: 'trip/add'; trip: Trip }
-  | { type: 'count/add'; count: FlowCount }
-  | { type: 'count/delete'; countId: string }
-  | { type: 'note/save'; note: Note }
-  | { type: 'note/delete'; noteId: string }
+  | { type: 'data/set'; data: AppData }
+  | { type: 'storage/notice'; message: string | null }
   | { type: 'filters/set'; filters: Partial<Filters> }
   | { type: 'filters/reset' }
   | { type: 'screen/set'; screen: Screen }
@@ -30,28 +33,10 @@ function reducer(state: AppState, action: Action): AppState {
       return { ...state, username: action.username, screen: { name: 'dashboard' } }
     case 'auth/logout':
       return { ...state, username: null, screen: { name: 'login' } }
-    case 'trip/add':
-      return { ...state, data: { ...state.data, trips: [...state.data.trips, action.trip] } }
-    case 'count/add':
-      return {
-        ...state,
-        data: { ...state.data, counts: [...state.data.counts, action.count] },
-        screen: { name: 'dashboard' },
-      }
-    case 'note/save': {
-      const exists = state.data.notes.some((note) => note.id === action.note.id)
-      const notes = exists
-        ? state.data.notes.map((note) => (note.id === action.note.id ? action.note : note))
-        : [...state.data.notes, action.note]
-      return { ...state, data: { ...state.data, notes } }
-    }
-    case 'count/delete':
-      return { ...state, data: { ...state.data, counts: state.data.counts.filter(({ id }) => id !== action.countId) } }
-    case 'note/delete': {
-      // само фото из IndexedDB удаляет вызывающий код (редьюсер остаётся чистым)
-      const notes = state.data.notes.filter((item) => item.id !== action.noteId)
-      return { ...state, data: { ...state.data, notes } }
-    }
+    case 'data/set':
+      return { ...state, data: action.data }
+    case 'storage/notice':
+      return { ...state, storageNotice: action.message }
     case 'filters/set':
       return { ...state, filters: { ...state.filters, ...action.filters } }
     case 'filters/reset':
@@ -66,7 +51,7 @@ function reducer(state: AppState, action: Action): AppState {
 interface AppContextValue {
   state: AppState
   dispatch: React.Dispatch<Action>
-  deleteCount: (countId: string) => boolean
+  persist: (action: DataAction) => Promise<boolean>
 }
 
 const AppContext = createContext<AppContextValue | null>(null)
@@ -88,12 +73,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       filters: { ...EMPTY_FILTERS },
       screen: { name: username ? 'dashboard' : 'login' },
       username,
+      storageNotice: null,
     }
   })
-
-  useEffect(() => {
-    saveData(state.data)
-  }, [state.data])
 
   useEffect(() => {
     try {
@@ -107,14 +89,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [state.username])
 
-  const deleteCount = useCallback((countId: string) => {
-    const action = { type: 'count/delete', countId } as const
-    if (!saveData(reducer(state, action).data)) return false
-    dispatch(action)
-    return true
-  }, [state])
+  const persist = useCallback(async (action: DataAction) => {
+    try {
+      await withDataLock(() => {
+        const data = readData()
+        switch (action.type) {
+          case 'trip/add':
+            data.trips.push(action.trip)
+            break
+          case 'count/add':
+            data.counts.push(action.count)
+            break
+          case 'count/delete':
+            data.counts = data.counts.filter(({ id }) => id !== action.countId)
+            break
+        }
+        writeData(data)
+        dispatch({ type: 'data/set', data })
+      })
+      return true
+    } catch (error) {
+      console.error('Не удалось записать данные дневника', error)
+      return false
+    }
+  }, [])
 
-  const value = useMemo(() => ({ state, dispatch, deleteCount }), [state, deleteCount])
+  const value = useMemo(() => ({ state, dispatch, persist }), [state, persist])
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
 }
 

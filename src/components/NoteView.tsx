@@ -31,6 +31,7 @@ export function NoteView({ noteId }: NoteViewProps) {
   const note = noteById(state.data, noteId)
   const photoUrl = usePhotoUrl(note?.photoId ?? null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   const close = () => dispatch({ type: 'screen/set', screen: { name: 'dashboard' } })
 
@@ -48,8 +49,13 @@ export function NoteView({ noteId }: NoteViewProps) {
   }
 
   const remove = async () => {
-    await removeNote(note)
-    close()
+    try {
+      await removeNote(note)
+      close()
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : 'Не удалось удалить заметку.')
+      setConfirmDelete(true)
+    }
   }
 
   return (
@@ -186,15 +192,16 @@ export function NoteView({ noteId }: NoteViewProps) {
 
       <Modal
         opened={confirmDelete}
-        onClose={() => setConfirmDelete(false)}
+        onClose={() => { setConfirmDelete(false); setDeleteError(null) }}
         title="Удалить заметку?"
         centered
         size="sm"
       >
         <Stack gap="md">
           <Text size="sm">Заметка и её фото будут удалены. Действие необратимо.</Text>
+          {deleteError && <Text role="alert" c="danger">{deleteError}</Text>}
           <Group justify="flex-end">
-            <Button variant="default" onClick={() => setConfirmDelete(false)}>
+            <Button variant="default" onClick={() => { setConfirmDelete(false); setDeleteError(null) }}>
               Отмена
             </Button>
             <Button
