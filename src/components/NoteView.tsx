@@ -18,7 +18,7 @@ import { formatCoords, formatDate } from '../lib/format'
 import { useDeleteNote } from '../hooks/useDeleteNote'
 import { usePhotoUrl } from '../hooks/usePhotoUrl'
 import { tripColor } from '../theme/tripColors'
-import { CREAM, INK, PRIMARY, SURFACE_VARIANT } from '../theme/theme'
+import { CREAM, INK, PRIMARY, SCREEN_TITLE, SURFACE_VARIANT } from '../theme/theme'
 import { MapPicker } from './MapPicker'
 
 interface NoteViewProps {
@@ -72,7 +72,8 @@ export function NoteView({ noteId }: NoteViewProps) {
           height: '100dvh',
           maxHeight: '100dvh',
         },
-        header: { flexShrink: 0 },
+        header: { flexShrink: 0, width: '100%', maxWidth: 752, marginInline: 'auto' },
+        title: SCREEN_TITLE,
         body: {
           flex: 1,
           minHeight: 0,
@@ -84,16 +85,18 @@ export function NoteView({ noteId }: NoteViewProps) {
       }}
     >
       <Box style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 16 }}>
-      <Stack gap="sm">
+      <Stack gap="md" maw={720} mx="auto">
         {photoUrl ? (
+          <Box component="a" display="block" href={photoUrl} target="_blank" rel="noopener noreferrer" aria-label="Открыть полное фото" w="100%" maw={400}>
           <Image
             src={photoUrl}
             radius="lg"
             alt="Фото наблюдения"
-            height={280}
             w="100%"
             fit="cover"
+            style={{ aspectRatio: '4 / 3', maxHeight: 300 }}
           />
+          </Box>
         ) : (
           <Box p="md" style={{ border: `1px dashed ${SURFACE_VARIANT}`, borderRadius: 12 }}>
             <Text size="xs" c="dimmed" ta="center">
