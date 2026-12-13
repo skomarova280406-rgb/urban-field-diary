@@ -16,6 +16,8 @@ test('заметка с геометкой сохраняется после п�
   expect(page.url()).toBe(baseURL)
 
   await expect(page.getByRole('heading', { name: 'Вход в полевой дневник' })).toBeVisible()
+  await expect(page.getByText('Учебный режим. Записи хранятся в этом браузере и доступны всем, кто использует его профиль. Не вводите личные данные', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('Пароль', { exact: true })).toHaveCount(0)
   await page.getByLabel('Имя', { exact: true }).fill(`Smoke ${runId}`)
   await page.getByRole('button', { name: 'Войти', exact: true }).click()
 

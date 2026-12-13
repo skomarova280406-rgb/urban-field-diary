@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Box, Button, Card, Center, PasswordInput, Stack, TextInput, Title } from '@mantine/core'
+import { Box, Button, Card, Center, Stack, Text, TextInput, Title } from '@mantine/core'
 import { useApp } from '../state/AppContext'
 
 export function Login() {
@@ -25,6 +25,9 @@ export function Login() {
         </Title>
         <Box component="form" onSubmit={handleSubmit}>
           <Stack gap="md">
+            <Text size="sm" c="dimmed">
+              Учебный режим. Записи хранятся в этом браузере и доступны всем, кто использует его профиль. Не вводите личные данные
+            </Text>
             <TextInput
               label="Имя"
               autoComplete="username"
@@ -34,10 +37,6 @@ export function Login() {
                 setName(event.currentTarget.value)
                 setNameError(false)
               }}
-            />
-            <PasswordInput
-              label="Пароль"
-              visibilityToggleButtonProps={{ 'aria-label': 'Показать или скрыть пароль' }}
             />
             <Button type="submit" fullWidth>
               Войти
