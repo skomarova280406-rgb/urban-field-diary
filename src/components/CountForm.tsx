@@ -1,14 +1,14 @@
 import { useEffect, useReducer, useState } from 'react'
-import { Box, Button, Group, Modal, NumberInput, Paper, Select, Stack, Text } from '@mantine/core'
+import { Box, Button, Group, Modal, NumberInput, Paper, SegmentedControl, Select, Stack, Text } from '@mantine/core'
 import { IconMinus, IconPlus } from '@tabler/icons-react'
 import { createId } from '../lib/format'
 import { createTrip } from '../lib/trips'
 import { useApp } from '../state/AppContext'
 import { sortedTrips, tripSelectOptions } from '../state/selectors'
-import { PRIMARY, SURFACE } from '../theme/theme'
+import { PRIMARY, SCREEN_TITLE, SURFACE } from '../theme/theme'
 import { TripCreateModal } from './TripCreateModal'
 
-const PRESETS = [10, 15] as const
+const PRESETS = ['5', '10', '15'].map((value) => ({ value, label: `${value} минут` }))
 const countButtonStyles = {
   root: { backgroundColor: SURFACE, border: `2px solid ${PRIMARY}`, color: PRIMARY },
 }
@@ -52,7 +52,9 @@ export function CountForm() {
   const [discardOpened, setDiscardOpened] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
-  const [minutes, setMinutes] = useState<number | string>(10)
+  const [preset, setPreset] = useState('10')
+  const [customMinutes, setCustomMinutes] = useState<number | string>('')
+  const minutes = preset === 'custom' ? customMinutes : Number(preset)
   const [timer, update] = useReducer(updateTimer, { phase: 'ready' })
   const enteredLimit = typeof minutes === 'number' ? minutes * 60_000 : 0
   const validDuration = Number.isSafeInteger(enteredLimit) && enteredLimit > 0
@@ -117,12 +119,7 @@ export function CountForm() {
       styles={{
         content: { display: 'flex', flexDirection: 'column', height: '100dvh' },
         header: { flexShrink: 0, width: '100%', maxWidth: 512, marginInline: 'auto', padding: 'var(--mantine-spacing-md)' },
-        title: {
-          fontFamily: 'var(--mantine-font-family-headings)',
-          fontSize: 'var(--mantine-h1-font-size)',
-          lineHeight: 'var(--mantine-h1-line-height)',
-          fontWeight: 800,
-        },
+        title: SCREEN_TITLE,
         body: { display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, padding: 0 },
       }}
     >
@@ -144,30 +141,27 @@ export function CountForm() {
             </Button>
           </Group>
           <Stack gap="sm">
-            <NumberInput
-              label="Длительность замера"
-              suffix=" мин"
-              min={1}
-              allowNegative={false}
-              allowDecimal={false}
-              value={minutes}
-              onChange={setMinutes}
+            <SegmentedControl
+              fullWidth
+              aria-label="Длительность замера"
+              size="sm"
+              value={preset}
+              onChange={setPreset}
               disabled={!configuring}
-              error={minutes !== '' && !validDuration ? 'Введите положительное целое число минут' : undefined}
+              data={[...PRESETS, { value: 'custom', label: 'Другое' }]}
             />
-            <Group grow>
-              {PRESETS.map((preset) => (
-                <Button
-                  key={preset}
-                  variant={minutes === preset ? 'filled' : 'default'}
-                  aria-pressed={minutes === preset}
-                  disabled={!configuring}
-                  onClick={() => setMinutes(preset)}
-                >
-                  {preset} минут
-                </Button>
-              ))}
-            </Group>
+            {preset === 'custom' && (
+              <NumberInput
+                label="Длительность в минутах"
+                min={1}
+                allowNegative={false}
+                allowDecimal={false}
+                value={customMinutes}
+                onChange={setCustomMinutes}
+                disabled={!configuring}
+                error={customMinutes !== '' && !validDuration ? 'Введите положительное целое число минут' : undefined}
+              />
+            )}
           </Stack>
           <Paper p={{ base: 'md', xs: 'lg' }} bg="white" radius="lg" withBorder>
             <Stack gap="md">

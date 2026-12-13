@@ -5,13 +5,17 @@ import { useApp } from '../state/AppContext'
 import { tripTitle } from '../state/selectors'
 import { tripColor } from '../theme/tripColors'
 import type { FlowCount } from '../types'
+import { peoplePerMinute } from '../lib/counts'
+import { CountEditDialog } from './CountEditDialog'
 import { CardActionsMenu } from './CardActionsMenu'
 
 const wholeNumber = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 })
+const dateTime = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' })
 const decimalNumber = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 })
 
 export function CountsPanel() {
   const { state: { data }, persist } = useApp()
+  const [editingCount, setEditingCount] = useState<FlowCount | null>(null)
   const [selectedCount, setSelectedCount] = useState<FlowCount | null>(null)
   const [deleteError, setDeleteError] = useState(false)
 
@@ -40,25 +44,26 @@ export function CountsPanel() {
           const title = tripTitle(data, tripId)
           const accent = tripColor(tripId)
           return (
-            <Card key={id} p={0} style={{ border: `4px solid ${accent}`, minWidth: 0 }}>
-              <Card.Section bg={accent} h={24} aria-hidden />
+            <Card key={id} p={0} withBorder style={{ minWidth: 0 }}>
+              <Card.Section bg={accent} h={8} aria-hidden />
               <Stack p="md" gap="sm" style={{ flex: 1, overflowWrap: 'anywhere' }}>
                 <Group gap="xs" align="flex-start" wrap="nowrap">
                   <Text component="h2" m={0} fz="1.125rem" fw={800} lh={1.2} style={{ flex: 1, minWidth: 0 }}>
                     {title}
                   </Text>
                   <CardActionsMenu label={`Действия с замером: ${title}, ${formatDate(createdAt)}`}
-                    onDelete={() => setSelectedCount(count)} />
+                    onEdit={() => setEditingCount(count)} onDelete={() => setSelectedCount(count)} />
                 </Group>
                 <Text>{wholeNumber.format(total)} чел. за {decimalNumber.format(duration)} с</Text>
-                <Text c="dimmed" size="sm">{formatDate(createdAt)}</Text>
+                <Text c="dimmed" size="sm">{dateTime.format(new Date(createdAt))}</Text>
                 <Divider mt="auto" />
-                <Text fz="1.25rem" fw={700}>{decimalNumber.format(total * 3600 / duration)} чел/час</Text>
+                <Text fz="1.25rem" fw={700}>{decimalNumber.format(peoplePerMinute(count))} чел/мин</Text>
               </Stack>
             </Card>
           )
         })}
       </SimpleGrid>
+      {editingCount && <CountEditDialog count={editingCount} onClose={() => setEditingCount(null)} />}
       <Modal opened={selectedCount !== null} onClose={closeConfirmation} title="Удалить замер?" centered size="sm">
         {selectedCount && (
           <Stack gap="md">
