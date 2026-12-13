@@ -3,7 +3,7 @@
  * Цвет стабильно выводится из id выезда, чтобы одна и та же полоска
  * оставалась на карточке при перезагрузке и смене порядка.
  */
-export const TRIP_COLORS = ['#D6EAD4', '#D0F0ED', '#DCE6F7', '#FFD6A5', '#F7E1E6'] as const
+export const TRIP_COLORS = ['#D5D9BD', '#E9C0AE', '#E8CAC7', '#D9C7D3', '#EBD8AE', '#DCC9B5'] as const
 
 export function tripColor(tripId: string): string {
   let hash = 0

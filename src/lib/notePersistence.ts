@@ -31,6 +31,9 @@ export function persistNote(note: Note, previous: Note | undefined, photo?: Phot
   return withDataLock(async (canCleanPhotos) => {
     const data = readData()
     assertUnchanged(data.notes.find(({ id }) => id === note.id), previous)
+    if (note.tripId !== previous?.tripId && !data.trips.some(({ id }) => id === note.tripId)) {
+      throw new Error('Этот выезд уже удалён. Выберите другой выезд.')
+    }
     if (photo) {
       try {
         await putPhoto(photo)

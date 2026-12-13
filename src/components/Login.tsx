@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Box, Button, Card, Center, Stack, Text, TextInput, Title } from '@mantine/core'
+import { SCREEN_TITLE } from '../theme/theme'
 import { useApp } from '../state/AppContext'
 
 export function Login() {
@@ -19,12 +20,12 @@ export function Login() {
 
   return (
     <Center component="main" mih="100dvh" p="md">
-      <Card w="100%" maw={400} p="lg" withBorder>
-        <Title order={1} mb="lg">
+      <Card w="100%" maw={360} p={{ base: 'md', sm: 'lg' }} withBorder>
+        <Title order={1} mb="sm" style={{ ...SCREEN_TITLE, fontSize: 'clamp(1.35rem, 4vw, 1.75rem)' }}>
           Вход в полевой дневник
         </Title>
         <Box component="form" onSubmit={handleSubmit}>
-          <Stack gap="md">
+          <Stack gap="sm">
             <Text size="sm" c="dimmed">
               Учебный режим. Записи хранятся в этом браузере и доступны всем, кто использует его профиль. Не вводите личные данные
             </Text>

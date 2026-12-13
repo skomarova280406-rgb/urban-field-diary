@@ -43,5 +43,6 @@ test('заметка с геометкой сохраняется после п�
   await page.reload({ waitUntil: 'domcontentloaded' })
   await expect(note).toBeVisible()
   await expect(note.getByText(tripTitle, { exact: true })).toBeVisible()
-  await expect(note.getByText(coordinates, { exact: true })).toBeVisible()
+  await note.getByRole('button', { name: 'Открыть заметку: Озеленение' }).click()
+  await expect(page.getByRole('dialog', { name: 'Наблюдение' }).getByText(coordinates, { exact: true })).toBeVisible()
 })

@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, type ReactNode } from 'react'
 import type { AppData, Filters, FlowCount, Screen, Trip } from '../types'
 import { loadData, readData, withDataLock, writeData } from '../lib/storage'
+import { deleteEmptyTrip, updateTrip } from '../lib/trips'
+import { updateCount } from '../lib/counts'
 import { EMPTY_FILTERS } from './selectors'
 
 const USERNAME_KEY = 'fieldnotes.username'
@@ -15,7 +17,10 @@ export interface AppState {
 
 type DataAction =
   | { type: 'trip/add'; trip: Trip }
+  | { type: 'trip/update'; tripId: string; title: string; date: string }
+  | { type: 'trip/delete'; tripId: string }
   | { type: 'count/add'; count: FlowCount }
+  | { type: 'count/update'; count: FlowCount }
   | { type: 'count/delete'; countId: string }
 
 type Action =
@@ -92,13 +97,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const persist = useCallback(async (action: DataAction) => {
     try {
       await withDataLock(() => {
-        const data = readData()
+        let data = readData()
         switch (action.type) {
           case 'trip/add':
             data.trips.push(action.trip)
             break
+          case 'trip/update':
+            data = updateTrip(data, action.tripId, action.title, action.date)
+            break
+          case 'trip/delete':
+            data = deleteEmptyTrip(data, action.tripId)
+            break
           case 'count/add':
+            if (!data.trips.some(({ id }) => id === action.count.tripId)) throw new Error('Выезд уже удалён')
             data.counts.push(action.count)
+            break
+          case 'count/update':
+            data = updateCount(data, action.count)
             break
           case 'count/delete':
             data.counts = data.counts.filter(({ id }) => id !== action.countId)

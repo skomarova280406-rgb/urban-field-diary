@@ -28,7 +28,7 @@ import { createId, formatCoords, wrapLongitude } from '../lib/format'
 import { createTrip } from '../lib/trips'
 import { persistNote } from '../lib/notePersistence'
 import { usePhotoUrl } from '../hooks/usePhotoUrl'
-import { INK, SURFACE_VARIANT, CREAM } from '../theme/theme'
+import { INK, SURFACE_VARIANT, CREAM, SCREEN_TITLE } from '../theme/theme'
 import { MapPicker } from './MapPicker'
 import { TripCreateModal } from './TripCreateModal'
 
@@ -245,7 +245,8 @@ export function NoteForm({ noteId }: NoteFormProps) {
           height: '100dvh',
           maxHeight: '100dvh',
         },
-        header: { flexShrink: 0 },
+        header: { flexShrink: 0, width: '100%', maxWidth: 1000, marginInline: 'auto' },
+        title: SCREEN_TITLE,
         body: {
           flex: 1,
           minHeight: 0,
@@ -258,16 +259,19 @@ export function NoteForm({ noteId }: NoteFormProps) {
     >
       {/* Прокручивается только контент: футер стоит в потоке и не перекрывает поля */}
       <Box style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '16px 16px 48px' }}>
-        <Box pos="relative">
+        <Box pos="relative" maw={968} mx="auto">
           <LoadingOverlay visible={busy} />
-          <Stack gap="sm">
+          <SimpleGrid cols={{ base: 1, md: 2 }} spacing={{ base: 'md', md: 'xl' }}>
+          <Stack gap="md" miw={0}>
           <Stack gap={6}>
             <Text fz="0.875rem" fw={600} c={INK}>
               Фото
             </Text>
             {displayedPhotoUrl ? (
-              <Box pos="relative">
-                <Image src={displayedPhotoUrl} radius="md" alt="Фото наблюдения" mah={240} fit="cover" />
+              <Box pos="relative" maw={400} w="100%">
+                <Box component="a" display="block" href={displayedPhotoUrl} target="_blank" rel="noopener noreferrer" aria-label="Открыть полное фото">
+                  <Image src={displayedPhotoUrl} radius="md" alt="Фото наблюдения" fit="cover" style={{ aspectRatio: '4 / 3', maxHeight: 300 }} />
+                </Box>
                 <ActionIcon
                   variant="filled"
                   radius="xl"
@@ -350,6 +354,9 @@ export function NoteForm({ noteId }: NoteFormProps) {
             )}
           </Stack>
 
+          </Stack>
+
+          <Stack gap="md" miw={0}>
           <Group align="flex-end" gap="xs" wrap="nowrap">
             <Select
               label="Выезд"
@@ -442,6 +449,7 @@ export function NoteForm({ noteId }: NoteFormProps) {
             </Text>
           )}
         </Stack>
+        </SimpleGrid>
         </Box>
       </Box>
 
@@ -460,7 +468,7 @@ export function NoteForm({ noteId }: NoteFormProps) {
             {error}
           </Alert>
         )}
-        <Group justify="space-between" gap="sm">
+        <Group justify="space-between" gap="sm" maw={968} w="100%" mx="auto">
           {editing ? (
             <Button
               color="danger"
