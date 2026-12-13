@@ -1,0 +1,50 @@
+import { useState, type FormEvent } from 'react'
+import { Box, Button, Card, Center, PasswordInput, Stack, TextInput, Title } from '@mantine/core'
+import { useApp } from '../state/AppContext'
+
+export function Login() {
+  const { dispatch } = useApp()
+  const [name, setName] = useState('')
+  const [nameError, setNameError] = useState(false)
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const username = name.trim()
+    if (!username) {
+      setNameError(true)
+      return
+    }
+    dispatch({ type: 'auth/login', username })
+  }
+
+  return (
+    <Center component="main" mih="100dvh" p="md">
+      <Card w="100%" maw={400} p="lg" withBorder>
+        <Title order={1} mb="lg">
+          Вход в полевой дневник
+        </Title>
+        <Box component="form" onSubmit={handleSubmit}>
+          <Stack gap="md">
+            <TextInput
+              label="Имя"
+              autoComplete="username"
+              value={name}
+              error={nameError ? 'Введите имя' : undefined}
+              onChange={(event) => {
+                setName(event.currentTarget.value)
+                setNameError(false)
+              }}
+            />
+            <PasswordInput
+              label="Пароль"
+              visibilityToggleButtonProps={{ 'aria-label': 'Показать или скрыть пароль' }}
+            />
+            <Button type="submit" fullWidth>
+              Войти
+            </Button>
+          </Stack>
+        </Box>
+      </Card>
+    </Center>
+  )
+}
