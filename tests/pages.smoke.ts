@@ -19,8 +19,8 @@ test('заметка с геометкой сохраняется после п�
   const password = process.env.SMOKE_PASSWORD
   if (!email || !password) throw new Error('Для smoke-теста нужны SMOKE_EMAIL и SMOKE_PASSWORD тестового аккаунта.')
   await expect(page.getByRole('heading', { name: 'Вход в дневник' })).toBeVisible()
-  await page.getByLabel('Email', { exact: true }).fill(email)
-  await page.getByLabel('Пароль', { exact: true }).fill(password)
+  await page.getByLabel(/^Email\s*\*?$/).fill(email)
+  await page.getByLabel(/^Пароль\s*\*?$/).fill(password)
   await page.getByRole('button', { name: 'Войти', exact: true }).click()
 
   await page.getByRole('button', { name: 'Создать выезд', exact: true }).click()
