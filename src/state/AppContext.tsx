@@ -11,11 +11,13 @@ export interface AppState {
   username: string | null
   storageNotice: string | null
   loading: boolean
+  loadError: boolean
 }
 
 type Action =
   | { type: 'data/set'; data: AppData }
   | { type: 'data/loading'; loading: boolean }
+  | { type: 'data/load-error'; value: boolean }
   | { type: 'storage/notice'; message: string | null }
   | { type: 'filters/set'; filters: Partial<Filters> }
   | { type: 'filters/reset' }
@@ -27,6 +29,8 @@ function reducer(state: AppState, action: Action): AppState {
       return { ...state, data: action.data }
     case 'data/loading':
       return { ...state, loading: action.loading }
+    case 'data/load-error':
+      return { ...state, loadError: action.value }
     case 'storage/notice':
       return { ...state, storageNotice: action.message }
     case 'filters/set':
@@ -44,6 +48,7 @@ interface AppContextValue {
   state: AppState
   dispatch: React.Dispatch<Action>
   persist: (action: CloudDataAction) => Promise<boolean>
+  retryLoad: () => void
 }
 
 const AppContext = createContext<AppContextValue | null>(null)
@@ -58,20 +63,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
       username: user?.email ?? null,
       storageNotice: null,
       loading: true,
+      loadError: false,
     }
   })
 
+  const [attempt, retryLoad] = useReducer((value: number) => value + 1, 0)
   useEffect(() => {
     let active = true
     dispatch({ type: 'data/loading', loading: true })
+    dispatch({ type: 'data/load-error', value: false })
     void fetchCloudData().then((data) => {
       if (active) dispatch({ type: 'data/set', data })
-    }).catch((error: unknown) => {
-      console.error('Не удалось загрузить облачный дневник', error)
-      if (active) dispatch({ type: 'storage/notice', message: 'Не удалось загрузить данные из Supabase. Проверьте подключение и повторите обновление.' })
+    }).catch(() => {
+      console.error('[cloud] diary: failed')
+      if (active) dispatch({ type: 'data/load-error', value: true })
     }).finally(() => { if (active) dispatch({ type: 'data/loading', loading: false }) })
     return () => { active = false }
-  }, [user?.id])
+  }, [user?.id, attempt])
 
   const persist = useCallback(async (action: CloudDataAction) => {
     try {
@@ -85,7 +93,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [user, state.data])
 
-  const value = useMemo(() => ({ state, dispatch, persist }), [state, persist])
+  const value = useMemo(() => ({ state, dispatch, persist, retryLoad }), [state, persist, retryLoad])
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
 }
 

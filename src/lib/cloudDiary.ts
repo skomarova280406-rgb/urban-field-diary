@@ -31,18 +31,28 @@ function countFromRow(row: Record<string, unknown>): FlowCount {
 }
 
 export async function fetchCloudData(): Promise<AppData> {
+  async function section<T>(name: string, request: PromiseLike<{ data: T | null; error: unknown }>): Promise<T | null> {
+    console.info(`[cloud] ${name}: started`)
+    try {
+      const { data, error } = await request
+      if (error) throw new Error('Ошибка загрузки раздела')
+      console.info(`[cloud] ${name}: completed`)
+      return data
+    } catch {
+      console.error(`[cloud] ${name}: failed`)
+      throw new Error(`Не удалось загрузить раздел ${name}`)
+    }
+  }
   const [tripResult, noteResult, countResult] = await Promise.all([
-    supabase.from('trips').select('id,title,date,created_at').order('date', { ascending: false }),
-    supabase.from('notes').select('id,trip_id,photo_id,lat,lng,topic,topic_custom,source,tags,description,created_at,updated_at').order('created_at', { ascending: false }),
-    supabase.from('counts').select('id,trip_id,total,duration,created_at').order('created_at', { ascending: false }),
+    section('trips', supabase.from('trips').select('id,title,date,created_at').order('date', { ascending: false })),
+    section('notes', supabase.from('notes').select('id,trip_id,photo_id,lat,lng,topic,topic_custom,source,tags,description,created_at,updated_at').order('created_at', { ascending: false })),
+    section('counts', supabase.from('counts').select('id,trip_id,total,duration,created_at').order('created_at', { ascending: false })),
   ])
-  const error = tripResult.error ?? noteResult.error ?? countResult.error
-  if (error) throw error
   return {
     schemaVersion: 2,
-    trips: (tripResult.data ?? []).map((row) => tripFromRow(row as Record<string, unknown>)),
-    notes: (noteResult.data ?? []).map((row) => noteFromRow(row as Record<string, unknown>)),
-    counts: (countResult.data ?? []).map((row) => countFromRow(row as Record<string, unknown>)),
+    trips: (tripResult ?? []).map((row) => tripFromRow(row as Record<string, unknown>)),
+    notes: (noteResult ?? []).map((row) => noteFromRow(row as Record<string, unknown>)),
+    counts: (countResult ?? []).map((row) => countFromRow(row as Record<string, unknown>)),
   }
 }
 

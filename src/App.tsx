@@ -8,16 +8,18 @@ import { NoteView } from './components/NoteView'
 import { CREAM } from './theme/theme'
 import { AuthProvider } from './auth/AuthContext'
 import { useAuth } from './auth/useAuth'
+import { CloudLoadError } from './components/CloudLoadError'
 
 function Screens() {
-  const { state } = useApp()
+  const { state, retryLoad } = useApp()
+  if (state.loading) return <Center mih="100dvh" bg={CREAM}><Loader color="brown" aria-label="Загрузка облачного дневника" /></Center>
+  if (state.loadError) return <CloudLoadError onRetry={retryLoad} />
   return (
     <Box mih="100dvh" style={{ backgroundColor: CREAM }}>
       {state.screen.name === 'login' ? (
         <Login />
       ) : (
         <>
-          {state.loading && <Center pos="absolute" inset={0} style={{ zIndex: 300 }}><Loader color="brown" aria-label="Загрузка облачного дневника" /></Center>}
           <Dashboard />
           {state.screen.name === 'counter' && <CountForm />}
           {state.screen.name === 'note-form' && <NoteForm noteId={state.screen.noteId} />}
