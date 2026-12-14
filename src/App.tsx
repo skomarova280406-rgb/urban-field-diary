@@ -31,10 +31,10 @@ function Screens() {
 }
 
 function AuthenticatedApp() {
-  const { user, loading, recovery, pendingLink } = useAuth()
+  const { user, loading, recovery, pendingLink, demo } = useAuth()
   if (loading) return <Center mih="100dvh"><Loader aria-label="Проверка сессии" /></Center>
-  if (recovery || pendingLink || !user) return <Login />
-  return <AppProvider key={user.id}><Screens /></AppProvider>
+  if (!demo && (recovery || pendingLink || !user)) return <Login />
+  return <AppProvider key={demo ? 'demo' : user?.id}><Screens /></AppProvider>
 }
 
 export default function App() {

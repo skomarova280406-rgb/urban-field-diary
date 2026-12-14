@@ -33,6 +33,8 @@ import { TripManagementDialog } from './TripManagementDialog'
 import { TripCreateModal } from './TripCreateModal'
 import { useAuth } from '../auth/useAuth'
 import { cloudPhotoBlob } from '../lib/cloudDiary'
+import { demoPhoto } from '../lib/demo'
+import { PrivacyPolicy } from './PrivacyPolicy'
 
 const dashboardMaxWidth = 1280
 const dashboardGutter = 12
@@ -49,11 +51,12 @@ const dockClearance = `calc(${dockControlSize + dockPadding * 2 + 2 + dockGap + 
 
 export function Dashboard() {
   const { state, dispatch } = useApp()
-  const { signOut, user } = useAuth()
+  const { signOut, user, demo } = useAuth()
   const [tab, setTab] = useState<string | null>('notes')
   const [exportFormat, setExportFormat] = useState<'json' | 'geojson' | null>(null)
   const [exportPending, setExportPending] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
+  const [privacyOpen, setPrivacyOpen] = useState(false)
   const contentRef = useRef<HTMLElement>(null)
 
   function changeTab(nextTab: string | null) {
@@ -70,8 +73,8 @@ export function Dashboard() {
     setExportPending(true)
     try {
       if (format === 'json') {
-        if (!user) throw new Error('Сессия завершена. Войдите снова.')
-        await downloadBackup(state.username, state.data, (photoId) => cloudPhotoBlob(user, photoId))
+        if (!demo && !user) throw new Error('Сессия завершена. Войдите снова.')
+        await downloadBackup(state.username, state.data, (photoId) => demo ? demoPhoto(photoId) : cloudPhotoBlob(user!, photoId))
       }
       else downloadGeoJson(state.data, visibleNotes(state.data, state.filters))
     } catch (error) {
@@ -104,6 +107,7 @@ export function Dashboard() {
                   </Text>
                 </Box>
                 <Group gap="xs">
+                  <Button variant="subtle" size="sm" onClick={() => setPrivacyOpen(true)}>Конфиденциальность</Button>
                   <Menu position="bottom-end" shadow="none">
                     <Menu.Target>
                       <Button variant="default" size="sm" loading={exportPending}>Экспорт</Button>
@@ -121,6 +125,7 @@ export function Dashboard() {
                 </Group>
               </Group>
               {exportError && <Text role="alert" c="danger" mt="sm">{exportError}</Text>}
+              {demo && <Text size="sm" mt="sm" fw={600}>Демонстрационный режим. Это тестовые данные. Изменения могут быть сброшены.</Text>}
               {state.storageNotice && <Text role="alert" c="danger" mt="sm">{state.storageNotice}</Text>}
             </Box>
             <Tabs.Panel value="notes"><NotesPanel /></Tabs.Panel>
@@ -189,6 +194,7 @@ export function Dashboard() {
           </Group>
         </Stack>
       </Modal>
+      <PrivacyPolicy opened={privacyOpen} onClose={() => setPrivacyOpen(false)} />
     </Tabs>
   )
 }
