@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
 
 test('демонстрация работает без входа и сохраняет заметку без фото и описания', async ({ page, context }) => {
   await context.grantPermissions(['geolocation'])
@@ -25,4 +26,53 @@ test('демонстрация работает без входа и сохра�
   await expect(page.getByText('Изменённая демонстрационная заметка')).toBeVisible()
   await page.getByRole('button', { name: 'Выйти' }).click()
   await expect(page.getByRole('heading', { name: 'Вход в дневник' })).toBeVisible()
+})
+
+test('фото, удаление и экспорт в деморежиме не обращаются к Supabase', async ({ page, context }) => {
+  let cloudRequests = 0
+  await context.grantPermissions(['geolocation'])
+  await context.setGeolocation({ latitude: 55.752, longitude: 37.615 })
+  await page.goto('./')
+  page.on('request', request => { if (new URL(request.url()).hostname.endsWith('.supabase.co')) cloudRequests++ })
+  await page.getByRole('button', { name: 'Попробовать тестовый аккаунт' }).click()
+  await expect(page.getByText('Демонстрационный режим', { exact: false })).toBeVisible()
+  const first = page.getByRole('article').filter({ hasText: 'Вымышленное наблюдение' })
+  await first.getByRole('button', { name: /Действия с заметкой/ }).click()
+  await page.getByRole('menuitem', { name: 'Редактировать' }).click()
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aN8AAAAASUVORK5CYII=', 'base64')
+  await page.locator('input[type="file"]').setInputFiles({ name: 'test.png', mimeType: 'image/png', buffer: png })
+  await expect(page.getByRole('img', { name: 'Фото наблюдения' })).toBeVisible()
+  await page.getByRole('button', { name: 'Сохранить', exact: true }).click()
+  await expect(first.getByRole('img', { name: 'Фото наблюдения' })).toBeVisible()
+  await page.reload()
+  await expect(first.getByRole('img', { name: 'Фото наблюдения' })).toBeVisible()
+  for (const [label, expected] of [['Скачать JSON-бэкап', 'photos'], ['Скачать GeoJSON', 'FeatureCollection']]) {
+    await page.getByRole('button', { name: 'Экспорт', exact: true }).click()
+    await page.getByRole('menuitem', { name: label }).click()
+    const pending = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Экспортировать' }).click()
+    const download = await pending
+    expect(await readFile(await download.path(), 'utf8')).toContain(expected)
+  }
+  await first.getByRole('button', { name: /Действия с заметкой/ }).click()
+  await page.getByRole('menuitem', { name: 'Удалить' }).click()
+  await page.getByRole('dialog', { name: 'Удалить заметку?' }).getByRole('button', { name: 'Удалить', exact: true }).click()
+  await expect(first).toHaveCount(0)
+  await page.getByRole('tab', { name: 'Замеры' }).click()
+  await page.getByRole('button', { name: /Действия с замером/ }).click()
+  await page.getByRole('menuitem', { name: 'Удалить' }).click()
+  await page.getByRole('dialog', { name: 'Удалить замер?' }).getByRole('button', { name: 'Удалить', exact: true }).click()
+  await expect(page.getByText('Пока нет замеров')).toBeVisible()
+  await page.getByRole('tab', { name: 'Заметки' }).click()
+  await page.getByRole('combobox', { name: 'Выезд', exact: true }).click()
+  await page.getByRole('option', { name: 'Управление выездами' }).click()
+  const manage = page.getByRole('dialog', { name: 'Управление выездами' })
+  await manage.getByRole('button', { name: 'Редактировать' }).click()
+  await manage.getByRole('button', { name: 'Удалить', exact: true }).click()
+  await manage.getByRole('button', { name: 'Удалить выезд' }).click()
+  await expect(manage.getByText('Демонстрационный выезд — городские наблюдения')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Выйти' }).click()
+  await expect(page.getByRole('heading', { name: 'Вход в дневник' })).toBeVisible()
+  expect(cloudRequests).toBe(0)
 })

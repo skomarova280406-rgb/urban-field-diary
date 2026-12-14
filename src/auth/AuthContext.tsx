@@ -73,7 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     },
     signIn: (email, password) => run(() => supabase.auth.signInWithPassword({ email, password })),
-    signOut: async () => { sessionStorage.removeItem('fieldnotes.demo.active'); setDemo(false); await supabase.auth.signOut(); setSession(null); setRecovery(false) },
+    signOut: async () => { sessionStorage.removeItem('fieldnotes.demo.active'); setDemo(false); await supabase.auth.signOut(demo ? { scope: 'local' } : undefined); setSession(null); setRecovery(false) },
     requestPasswordReset: (email) => run(() => supabase.auth.resetPasswordForEmail(email, { redirectTo: appRedirectUrl() })),
     verifyPendingLink: async () => {
       if (!pendingLink) return false
