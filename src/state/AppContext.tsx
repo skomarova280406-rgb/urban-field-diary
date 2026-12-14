@@ -76,8 +76,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     void fetchCloudData({ signal: controller.signal }).then((data) => {
       if (active) dispatch({ type: 'data/set', data })
     }).catch(() => {
-      console.error('[cloud] diary: failed')
-      if (active) dispatch({ type: 'data/load-error', value: true })
+      if (active) {
+        console.error('[cloud] diary: failed')
+        dispatch({ type: 'data/load-error', value: true })
+      }
     }).finally(() => { if (active) dispatch({ type: 'data/loading', loading: false }) })
     return () => { active = false; controller.abort() }
   }, [user?.id, attempt])

@@ -84,11 +84,13 @@ jobs:
         env:
           SMOKE_EMAIL: ${{ secrets.SMOKE_EMAIL }}
           SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
       - name: Upload safe smoke diagnostics
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: smoke-diagnostics
-          path: smoke-diagnostics/report.txt
+          path: smoke-diagnostics/*.txt
           if-no-files-found: warn
           retention-days: 7
