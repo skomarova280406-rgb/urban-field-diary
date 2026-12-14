@@ -2,14 +2,14 @@ name: Publish to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [main, codex/auth-final]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: github-pages
+  group: github-pages-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -55,6 +55,40 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  branch-smoke:
+    if: github.ref == 'refs/heads/codex/auth-final'
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
+      - name: Build and test branch locally
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          SMOKE_EMAIL: ${{ secrets.SMOKE_EMAIL }}
+          SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
+          SMOKE_BASE_URL: http://127.0.0.1:4173/urban-field-diary/
+        run: |
+          npm run build
+          npx playwright test --config playwright.branch.config.ts
+      - name: Upload safe smoke diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: branch-smoke-diagnostics
+          path: smoke-diagnostics/*.txt
+          if-no-files-found: warn
+          retention-days: 7
 
   smoke:
     needs: deploy
