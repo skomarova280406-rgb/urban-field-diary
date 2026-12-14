@@ -28,6 +28,7 @@ import { createId, formatCoords, wrapLongitude } from '../lib/format'
 import { createTrip } from '../lib/trips'
 import { createPhotoId, persistCloudNote } from '../lib/cloudDiary'
 import { useAuth } from '../auth/useAuth'
+import { demoSaveNote } from '../lib/demo'
 import { usePhotoUrl } from '../hooks/usePhotoUrl'
 import { INK, SURFACE_VARIANT, CREAM, SCREEN_TITLE } from '../theme/theme'
 import { MapPicker } from './MapPicker'
@@ -43,7 +44,7 @@ interface PhotoDraft extends CompressedPhoto {
 
 export function NoteForm({ noteId }: NoteFormProps) {
   const { state, dispatch, persist } = useApp()
-  const { user } = useAuth()
+  const { user, demo } = useAuth()
   const removeNote = useDeleteNote()
   const [editing] = useState(() => noteId ? noteById(state.data, noteId) : undefined)
   const trips = sortedTrips(state.data)
@@ -167,10 +168,6 @@ export function NoteForm({ noteId }: NoteFormProps) {
       setError('Укажите точку: возьмите геопозицию или кликните по карте')
       return
     }
-    if (!photo && !displayedPhotoUrl && !description.trim()) {
-      setError('Добавьте фото или описание наблюдения')
-      return
-    }
     const savedDescription = description === editing?.description ? description : description.trim()
     const textError = validateNoteText(savedDescription, tags, editing)
     if (textError) {
@@ -207,8 +204,8 @@ export function NoteForm({ noteId }: NoteFormProps) {
         updatedAt: editing ? now : null,
       }
 
-      if (!user) throw new Error('Сессия завершена. Войдите снова.')
-      const { data, cleanupWarning } = await persistCloudNote(user, note, editing, state.data, nextPhoto)
+      if (!demo && !user) throw new Error('Сессия завершена. Войдите снова.')
+      const { data, cleanupWarning } = demo ? { ...(await demoSaveNote(note, editing, nextPhoto)), cleanupWarning: undefined } : await persistCloudNote(user!, note, editing, state.data, nextPhoto)
       dispatch({ type: 'data/set', data })
       dispatch({ type: 'storage/notice', message: cleanupWarning ?? null })
       // чтобы сохранённая заметка точно попала в ленту

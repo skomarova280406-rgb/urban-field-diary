@@ -3,6 +3,7 @@ import type { Note } from '../types'
 import { useApp } from '../state/AppContext'
 import { deleteCloudNote } from '../lib/cloudDiary'
 import { useAuth } from '../auth/useAuth'
+import { demoDeleteNote } from '../lib/demo'
 
 /**
  * Подтверждает удаление заметки до очистки связанного фото.
@@ -10,15 +11,15 @@ import { useAuth } from '../auth/useAuth'
  */
 export function useDeleteNote(): (note: Note) => Promise<void> {
   const { state, dispatch } = useApp()
-  const { user } = useAuth()
+  const { user, demo } = useAuth()
 
   return useCallback(
     async (note: Note) => {
-      if (!user) throw new Error('Сессия завершена. Войдите снова.')
-      const { data, cleanupWarning } = await deleteCloudNote(user, note, state.data)
+      if (!demo && !user) throw new Error('Сессия завершена. Войдите снова.')
+      const { data, cleanupWarning } = demo ? { ...(await demoDeleteNote(note)), cleanupWarning: undefined } : await deleteCloudNote(user!, note, state.data)
       dispatch({ type: 'data/set', data })
       dispatch({ type: 'storage/notice', message: cleanupWarning ?? null })
     },
-    [dispatch, user, state.data],
+    [dispatch, user, state.data, demo],
   )
 }

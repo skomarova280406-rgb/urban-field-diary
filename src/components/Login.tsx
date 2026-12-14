@@ -3,6 +3,7 @@ import { Alert, Box, Button, Card, Center, Modal, PasswordInput, Stack, Text, Te
 import { useAuth } from '../auth/useAuth'
 import { downloadBackup } from '../lib/export'
 import { CREAM, DISPLAY_TITLE, SCREEN_TITLE, SURFACE, SURFACE_VARIANT, INK, MUTED } from '../theme/theme'
+import { PrivacyPolicy } from './PrivacyPolicy'
 
 type Mode = 'signin' | 'signup' | 'reset' | 'new-password'
 
@@ -16,6 +17,7 @@ export function Login() {
   const [pending, setPending] = useState(false)
   const [localDataOpen, setLocalDataOpen] = useState(false)
   const [backupError, setBackupError] = useState(false)
+  const [privacyOpen, setPrivacyOpen] = useState(false)
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -91,6 +93,7 @@ export function Login() {
         ) : (
           <Box component="form" onSubmit={(event) => void submit(event)}>
             <Stack gap="sm">
+              {mode === 'signup' && <Text size="xs" c="dimmed">При регистрации обрабатываются данные аккаунта и дневника. Ознакомьтесь с политикой конфиденциальности.</Text>}
               {mode !== 'new-password' && (
                 <TextInput label="Email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.currentTarget.value)} />
               )}
@@ -119,8 +122,11 @@ export function Login() {
         )}
 
       </Card>
+      <Button variant="light" onClick={auth.enterDemo}>Попробовать тестовый аккаунт</Button>
       <Button variant="subtle" size="xs" color="forest" onClick={() => setLocalDataOpen(true)}>Локальные данные</Button>
+      <Button variant="subtle" size="xs" color="forest" onClick={() => setPrivacyOpen(true)}>Политика конфиденциальности</Button>
       </Stack>
+      <PrivacyPolicy opened={privacyOpen} onClose={() => setPrivacyOpen(false)} />
       <Modal opened={localDataOpen} onClose={() => setLocalDataOpen(false)} title="Локальные данные" centered>
         <Stack>
           <Text size="sm">Скачайте резервную копию прежних записей и фотографий из этого браузера.</Text>

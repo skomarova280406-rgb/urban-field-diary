@@ -4,6 +4,8 @@ import type { PendingAuthLink } from '../lib/authLinks'
 
 export interface AuthValue {
   user: User | null
+  demo: boolean
+  enterDemo: () => void
   loading: boolean
   configured: boolean
   pendingLink: PendingAuthLink | null

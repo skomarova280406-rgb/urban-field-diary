@@ -3,15 +3,7 @@ import type { AuthError, Session } from '@supabase/supabase-js'
 import { appRedirectUrl, supabase, supabaseConfigured } from '../lib/supabase'
 import { parseAuthLinkHash, type PendingAuthLink } from '../lib/authLinks'
 import { AuthContext, type AuthValue } from './context'
-
-function safeError(error: AuthError | Error): string {
-  const message = error.message.toLowerCase()
-  if (message.includes('invalid login credentials')) return 'Неверный email или пароль.'
-  if (message.includes('already registered')) return 'Этот email уже зарегистрирован. Попробуйте войти.'
-  if (message.includes('password')) return 'Пароль должен содержать не менее 8 символов.'
-  if (message.includes('rate limit')) return 'Слишком много попыток. Попробуйте позже.'
-  return error.message
-}
+import { safeError } from './errors'
 
 function readPendingLink(): PendingAuthLink | null {
   const pendingLink = parseAuthLinkHash(window.location.hash)
@@ -24,6 +16,7 @@ const pendingLinkAtLoad = readPendingLink()
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
+  const [demo, setDemo] = useState(() => sessionStorage.getItem('fieldnotes.demo.active') === '1')
   const [loading, setLoading] = useState(true)
   const [pendingLink, setPendingLink] = useState<PendingAuthLink | null>(pendingLinkAtLoad)
   const [recovery, setRecovery] = useState(false)
@@ -58,6 +51,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AuthValue>(() => ({
     user: session?.user ?? null,
+    demo,
+    enterDemo: () => { sessionStorage.setItem('fieldnotes.demo.active', '1'); setDemo(true) },
     loading,
     configured: supabaseConfigured,
     pendingLink,
@@ -78,7 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     },
     signIn: (email, password) => run(() => supabase.auth.signInWithPassword({ email, password })),
-    signOut: async () => { await supabase.auth.signOut(); setSession(null); setRecovery(false) },
+    signOut: async () => { sessionStorage.removeItem('fieldnotes.demo.active'); setDemo(false); await supabase.auth.signOut(demo ? { scope: 'local' } : undefined); setSession(null); setRecovery(false) },
     requestPasswordReset: (email) => run(() => supabase.auth.resetPasswordForEmail(email, { redirectTo: appRedirectUrl() })),
     verifyPendingLink: async () => {
       if (!pendingLink) return false
@@ -96,7 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     dismissPendingLink: () => setPendingLink(null),
   // run is intentionally represented through stable operations and state dependencies.
-  }), [session, loading, pendingLink, recovery, error])
+  }), [session, loading, pendingLink, recovery, error, demo])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

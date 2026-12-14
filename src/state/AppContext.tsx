@@ -3,6 +3,7 @@ import type { AppData, Filters, Screen } from '../types'
 import { useAuth } from '../auth/useAuth'
 import { emptyCloudData, fetchCloudData, persistCloudAction, type CloudDataAction } from '../lib/cloudDiary'
 import { EMPTY_FILTERS } from './selectors'
+import { demoAction, readDemo } from '../lib/demo'
 
 export interface AppState {
   data: AppData
@@ -54,13 +55,13 @@ interface AppContextValue {
 const AppContext = createContext<AppContextValue | null>(null)
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth()
+  const { user, demo } = useAuth()
   const [state, dispatch] = useReducer(reducer, undefined, (): AppState => {
     return {
       data: emptyCloudData(),
       filters: { ...EMPTY_FILTERS },
       screen: { name: 'dashboard' },
-      username: user?.email ?? null,
+      username: demo ? 'Демонстрация' : user?.email ?? null,
       storageNotice: null,
       loading: true,
       loadError: false,
@@ -73,7 +74,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const controller = new AbortController()
     dispatch({ type: 'data/loading', loading: true })
     dispatch({ type: 'data/load-error', value: false })
-    void fetchCloudData({ signal: controller.signal }).then((data) => {
+    void (demo ? Promise.resolve().then(readDemo) : fetchCloudData({ signal: controller.signal })).then((data) => {
       if (active) dispatch({ type: 'data/set', data })
     }).catch(() => {
       if (active) {
@@ -82,19 +83,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
     }).finally(() => { if (active) dispatch({ type: 'data/loading', loading: false }) })
     return () => { active = false; controller.abort() }
-  }, [user?.id, attempt])
+  }, [user?.id, attempt, demo])
 
   const persist = useCallback(async (action: CloudDataAction) => {
     try {
-      if (!user) throw new Error('Сессия завершена. Войдите снова.')
-      const data = await persistCloudAction(user, action, state.data)
+      if (!demo && !user) throw new Error('Сессия завершена. Войдите снова.')
+      const data = demo ? await demoAction(action) : await persistCloudAction(user!, action, state.data)
       dispatch({ type: 'data/set', data })
       return true
     } catch (error) {
       console.error('Не удалось записать данные дневника', error)
       return false
     }
-  }, [user, state.data])
+  }, [user, state.data, demo])
 
   const value = useMemo(() => ({ state, dispatch, persist, retryLoad }), [state, persist, retryLoad])
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
