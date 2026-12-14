@@ -9,6 +9,7 @@
     "lint": "oxlint",
     "test": "node --require ./scripts/exec-shim.cjs ./node_modules/vitest/vitest.mjs run",
     "test:smoke": "playwright test",
+    "test:rls": "node --env-file=.env.local scripts/test-supabase-rls.mjs",
     "preview": "node --require ./scripts/exec-shim.cjs ./node_modules/vite/bin/vite.js preview"
   },
   "dependencies": {
