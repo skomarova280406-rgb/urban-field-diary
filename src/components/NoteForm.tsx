@@ -26,7 +26,8 @@ import { compressImage, PHOTO_ACCEPT, type CompressedPhoto } from '../lib/image'
 import { characterCount, MAX_DESCRIPTION, MAX_TAG_LENGTH, MAX_TAGS, validateNoteText } from '../lib/inputLimits'
 import { createId, formatCoords, wrapLongitude } from '../lib/format'
 import { createTrip } from '../lib/trips'
-import { persistNote } from '../lib/notePersistence'
+import { createPhotoId, persistCloudNote } from '../lib/cloudDiary'
+import { useAuth } from '../auth/useAuth'
 import { usePhotoUrl } from '../hooks/usePhotoUrl'
 import { INK, SURFACE_VARIANT, CREAM, SCREEN_TITLE } from '../theme/theme'
 import { MapPicker } from './MapPicker'
@@ -42,6 +43,7 @@ interface PhotoDraft extends CompressedPhoto {
 
 export function NoteForm({ noteId }: NoteFormProps) {
   const { state, dispatch, persist } = useApp()
+  const { user } = useAuth()
   const removeNote = useDeleteNote()
   const [editing] = useState(() => noteId ? noteById(state.data, noteId) : undefined)
   const trips = sortedTrips(state.data)
@@ -182,7 +184,7 @@ export function NoteForm({ noteId }: NoteFormProps) {
       const now = new Date().toISOString()
       const nextPhoto = photo
         ? {
-          id: createId(),
+          id: createPhotoId(),
           blob: photo.blob,
           width: photo.width,
           height: photo.height,
@@ -205,7 +207,8 @@ export function NoteForm({ noteId }: NoteFormProps) {
         updatedAt: editing ? now : null,
       }
 
-      const { data, cleanupWarning } = await persistNote(note, editing, nextPhoto)
+      if (!user) throw new Error('Сессия завершена. Войдите снова.')
+      const { data, cleanupWarning } = await persistCloudNote(user, note, editing, state.data, nextPhoto)
       dispatch({ type: 'data/set', data })
       dispatch({ type: 'storage/notice', message: cleanupWarning ?? null })
       // чтобы сохранённая заметка точно попала в ленту
